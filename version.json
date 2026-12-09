@@ -1,8 +1,9 @@
 {
-  "version": "1.40.1",
-  "title": "🧹 Cleaner Trade Block",
+  "version": "1.41.0",
+  "title": "🎯 Paths to Every Seed",
   "notes": [
-    "🧹 Trade Block listings disappear once the player changes teams, so you won't see old listings or interest aimed at his previous owner.",
-    "🔔 \"Someone's interested\" alerts only show for players you own right now, and never list you as interested in your own player."
+    "🎯 Clinch Scenarios > Seeds: tap any box in the table to see exactly what has to happen for that team to land that seed, like \"Win + Flaming Dragon loss\". Tap Out to see how a team misses the playoffs.",
+    "🔢 Use the seed buttons under the table to flip between seeds for the same team. Your team and its most likely seed show first.",
+    "🧹 Points-tiebreak conditions a team is almost sure to meet (big leads) are folded into one short line, on the Clinch tab too."
   ]
 }

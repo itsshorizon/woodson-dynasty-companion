@@ -6297,3 +6297,26 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
   .cs-seeds td { min-width: 0; font-size: 11px; padding: 6px 1px; }
   .cs-seeds tbody th { max-width: 88px; }
 }
+
+/* Seeds tab: tap a box to see the path to that seed (Beta 1.41) */
+.cs-seeds td { padding: 0; }
+.cs-seeds td button {
+  all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 30px; padding: 6px 2px;
+  text-align: center; cursor: pointer; border-radius: 6px;
+}
+.cs-seeds td button:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -2px; }
+.cs-seeds td.picked { box-shadow: 0 0 0 2px var(--tab-accent) inset; }
+.cs-safe { color: var(--text-mute); }
+.cs-path { margin-top: 14px; padding: 12px; border-radius: var(--radius); background: var(--bg-elev); border: 1px solid var(--border-strong); }
+.cs-path-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cs-path-title { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+.cs-path-odds { font-size: 12px; font-weight: 800; color: var(--tab-accent); white-space: nowrap; }
+.cs-seed-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.cs-seed-chip {
+  border: 0; background: var(--bg-elev-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 800;
+  min-width: 36px; height: 32px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+}
+.cs-seed-chip.on { background: var(--tab-accent); color: #0a1410; }
+.cs-seed-chip.faint:not(.on) { opacity: .45; }
+[data-density="simple"] .cs-seed-chip { height: 40px; min-width: 44px; font-size: 14px; }
+@media (max-width: 480px) { .cs-seeds td button { padding: 6px 1px; } }

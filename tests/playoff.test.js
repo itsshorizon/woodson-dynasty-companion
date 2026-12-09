@@ -116,3 +116,70 @@ test('streakOf', () => {
   ];
   assert.deepEqual(P.streakOf(sched, 1), { type: 'W', n: 2 });
 });
+
+// Brute-force reference for exact seeds: rank given winners and a points
+// finish (aheadOf = teams T beats on points; everyone else tied beats T).
+function rankOf(teams, winners, aheadOf, tId) {
+  const w = new Map(teams.map((t) => [t.id, t.wins]));
+  winners.forEach((id) => w.set(id, w.get(id) + 1));
+  let above = 0;
+  teams.forEach((x) => {
+    if (x.id === tId) return;
+    if (w.get(x.id) > w.get(tId) || (w.get(x.id) === w.get(tId) && !aheadOf.has(x.id))) above++;
+  });
+  return above + 1;
+}
+
+test('seedScenarios: every path lands that exact seed, whatever else happens', () => {
+  const { teams, games } = wk14;
+  const n = games.length;
+  const others = (tId) => teams.filter((t) => t.id !== tId).map((t) => t.id);
+  [1, 2, 7, 13].forEach((tId) => {
+    for (let seed = 1; seed <= 7; seed++) {
+      const r = P.seedScenarios({ teams, games, teamId: tId, seed, spots: 6 });
+      const want = (rank) => (seed > 6 ? rank > 6 : rank === seed);
+      // Status agrees with brute force over every game outcome and points finish.
+      const ids = others(tId);
+      let any = false, all = true;
+      for (let m = 0; m < 1 << n; m++) {
+        const winners = games.map((g, i) => ((m >> i) & 1 ? g.home : g.away));
+        for (let p = 0; p < 1 << ids.length; p++) {
+          const ahead = new Set(ids.filter((_, b) => (p >> b) & 1));
+          if (want(rankOf(teams, winners, ahead, tId))) any = true; else all = false;
+        }
+      }
+      assert.equal(r.status, !any ? 'impossible' : all ? 'locked' : 'possible', `team ${tId} seed ${seed}`);
+      // Each term: every allowed outcome and points finish lands the seed.
+      r.terms.forEach((term) => {
+        const need = term.lits.filter((l) => l.type === 'pf');
+        for (let m = 0; m < 1 << n; m++) {
+          const winners = games.map((g, i) => ((m >> i) & 1 ? g.home : g.away));
+          if (!term.lits.every((l) => l.type !== 'game' || winners[l.game] === l.winner)) continue;
+          for (let p = 0; p < 1 << ids.length; p++) {
+            const ahead = new Set(ids.filter((_, b) => (p >> b) & 1));
+            if (!need.every((l) => ahead.has(l.team) === l.ahead)) continue;
+            assert.ok(want(rankOf(teams, winners, ahead, tId)), `team ${tId} seed ${seed} term fails at mask ${m}`);
+          }
+        }
+      });
+    }
+  });
+});
+
+test('seedScenarios: the paths together cover every way to land the seed', () => {
+  const { teams, games } = wk14;
+  const n = games.length;
+  const tId = 1, seed = 4;
+  const r = P.seedScenarios({ teams, games, teamId: tId, seed, spots: 6 });
+  const ids = teams.filter((t) => t.id !== tId).map((t) => t.id);
+  for (let m = 0; m < 1 << n; m++) {
+    const winners = games.map((g, i) => ((m >> i) & 1 ? g.home : g.away));
+    // Only teams tied with T on wins matter; try T ahead of all, behind all.
+    [new Set(ids), new Set()].forEach((ahead) => {
+      if (rankOf(teams, winners, ahead, tId) !== seed) return;
+      const hit = r.terms.some((term) => term.lits.every((l) => (l.type === 'game'
+        ? winners[l.game] === l.winner : ahead.has(l.team) === l.ahead)));
+      assert.ok(hit, `uncovered outcome ${m}`);
+    });
+  }
+});

@@ -5894,13 +5894,21 @@ const csRecord = (t) => `${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}`;
 const csName = (id) => `<b>${escapeHtml(teamName(id))}</b>`;
 
 // One condition: Win + Jek Porkins loss + Stay ahead of X in total points (lead: 12.30)
+const CS_SAFE_LEAD = 0.97; // points leads this safe are folded into one muted line
 function csTermHTML(term, t) {
   const myWins = t.wins + 0.5 * t.ties;
-  return term.lits.map((l) => {
+  const safe = term.lits.filter((l) => l.type === 'pf' && l.ahead !== false && (l.prob ?? 0) >= CS_SAFE_LEAD);
+  const parts = term.lits.filter((l) => !safe.includes(l)).map((l) => {
     if (l.type === 'pf') {
+      const gap = Math.abs(l.lead).toFixed(2);
+      if (l.ahead === false) {
+        return l.lead > 0
+          ? `Finish behind ${csName(l.team)} in total points <span class="cs-lead">(you lead by ${gap})</span>`
+          : `Stay behind ${csName(l.team)} in total points <span class="cs-lead">(behind: ${gap})</span>`;
+      }
       return l.lead >= 0
         ? `Stay ahead of ${csName(l.team)} in total points <span class="cs-lead">(lead: ${l.lead.toFixed(2)})</span>`
-        : `Pass ${csName(l.team)} in total points <span class="cs-lead">(behind: ${Math.abs(l.lead).toFixed(2)})</span>`;
+        : `Pass ${csName(l.team)} in total points <span class="cs-lead">(behind: ${gap})</span>`;
     }
     if (l.winner === t.id) return '<b class="cs-w">Win</b>';
     if (l.loser === t.id) return '<b class="cs-l">Loss</b>';
@@ -5908,20 +5916,25 @@ function csTermHTML(term, t) {
     const w = teamById(l.winner), lo = teamById(l.loser);
     const gap = (x) => Math.abs((x.wins + 0.5 * x.ties) - myWins);
     return gap(lo) <= gap(w) ? `${csName(l.loser)} loss` : `${csName(l.winner)} win`;
-  }).join('<span class="cs-plus">+</span>');
+  });
+  if (safe.length) {
+    const names = safe.map((l) => escapeHtml(teamName(l.team).trim()));
+    parts.push(`<span class="cs-safe">${parts.length ? 'keep' : 'Keep'} your big points lead on ${names.join(', ')}</span>`);
+  }
+  return parts.join('<span class="cs-plus">+</span>');
 }
 
-function csTierHTML(tier, label, t) {
+function csTierHTML(tier, label, t, heading = `Clinches ${label} with`) {
   const shown = tier.terms.filter((x) => x.prob >= CS_MIN_PROB);
   const rows = shown.slice(0, CS_MAX_ROWS);
   const hidden = tier.terms.length - rows.length;
   return `
     <div class="cs-tier">
-      <div class="cs-tier-h"><span class="cs-check" aria-hidden="true">✓</span>Clinches ${label} with</div>
+      <div class="cs-tier-h"><span class="cs-check" aria-hidden="true">✓</span>${heading}</div>
       ${rows.length ? rows.map((x, i) => `
         <div class="cs-row"><div>${csTermHTML(x, t)}</div>${i < rows.length - 1 ? '<span class="cs-or">OR</span>' : ''}</div>`).join('')
-        : '<div class="cs-row cs-long"><div>Only with a huge swing in total points</div></div>'}
-      ${hidden > 0 && rows.length ? `<div class="cs-more">+ ${hidden} long-shot way${hidden === 1 ? '' : 's'} (big points swings)</div>` : ''}
+        : '<div class="cs-row cs-long"><div>Only through long shots (each under a 1-in-200 chance)</div></div>'}
+      ${hidden > 0 && rows.length ? `<div class="cs-more">+ ${hidden} long-shot way${hidden === 1 ? '' : 's'} (each under 1-in-200)</div>` : ''}
     </div>`;
 }
 
@@ -5993,23 +6006,63 @@ function csLockedHTML(res, order) {
     + group('Eliminated', 'out', order.filter((id) => st(id).playoff.status === 'eliminated'));
 }
 
-function csSeedsHTML(sim, spots, order) {
+const csOrdinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
+const csSeedLabel = (seed, spots) => (seed > spots ? 'misses the playoffs' : `the ${csOrdinal(seed)} seed`);
+
+// "How does Toe Guano get the 3 seed?" for the picked team and seed.
+function csPathHTML(inp, sim, teamId, seed) {
+  const t = teamById(teamId);
+  if (!t) return '';
+  const { spots } = inp;
+  const odds = seed > spots ? 1 - sim.teams[teamId].playoff : sim.teams[teamId].seeds[seed - 1];
+  const r = PlayoffEngine.seedScenarios({ teams: inp.teams, games: inp.games, teamId, seed, spots });
+  const label = csSeedLabel(seed, spots);
+  const chips = Array.from({ length: spots + 1 }, (_, i) => i + 1).map((s) => {
+    const p = s > spots ? 1 - sim.teams[teamId].playoff : sim.teams[teamId].seeds[s - 1];
+    return `<button type="button" class="cs-seed-chip ${s === seed ? 'on' : ''} ${p < 0.005 ? 'faint' : ''}" data-cs-path="${teamId}:${s}">${s > spots ? 'Out' : s}</button>`;
+  }).join('');
+  let body;
+  if (!r) body = '<p class="cs-note">Exact paths show up once 12 or fewer games are left.</p>';
+  else if (r.status === 'locked') body = `<div class="cs-done">✓ Locked in: ${escapeHtml(t.name)} ${seed > spots ? 'misses the playoffs' : `finishes ${csOrdinal(seed)}`} no matter what.</div>`;
+  else if (r.status === 'impossible') body = `<p class="cs-note">No way left for ${escapeHtml(t.name)} to ${seed > spots ? 'miss the playoffs' : `finish ${csOrdinal(seed)}`}.</p>`;
+  else body = csTierHTML(r, label, t, seed > spots ? 'Misses the playoffs with' : `Gets ${label} with`);
+  return `
+    <div class="cs-path" id="cs-path">
+      <div class="cs-path-h">
+        ${teamLogoHTML(t, 26)}
+        <div class="cs-path-title"><b>${escapeHtml(t.name)}</b> ${seed > spots ? 'missing the playoffs' : `as the ${csOrdinal(seed)} seed`}</div>
+        <span class="cs-path-odds">${csPct(odds)}% chance</span>
+      </div>
+      <div class="cs-seed-chips" role="group" aria-label="Pick a seed">${chips}</div>
+      ${body}
+    </div>`;
+}
+
+function csSeedsHTML(inp, sim, spots, order, prefs) {
   const ids = order.filter((id) => sim.teams[id].playoff > 0)
     .sort((a, b) => {
       const ev = (id) => sim.teams[id].seeds.reduce((acc, p, i) => acc + p * (i + 1), 0) + (1 - sim.teams[id].playoff) * (spots + 1);
       return ev(a) - ev(b);
     });
-  const cell = (p) => `<td style="--p:${Math.min(1, p * 1.25).toFixed(2)}">${p >= 0.005 ? csPct(p) + '%' : ''}</td>`;
+  // Picked team/seed: saved choice, else your team at its most likely seed.
+  let pathTeam = ids.includes(prefs.pathTeam) ? prefs.pathTeam : ids.includes(state.myTeamId) ? state.myTeamId : ids[0];
+  let pathSeed = prefs.pathTeam === pathTeam && prefs.pathSeed >= 1 && prefs.pathSeed <= spots + 1 ? prefs.pathSeed : null;
+  if (pathTeam != null && pathSeed == null) {
+    const probs = [...sim.teams[pathTeam].seeds, 1 - sim.teams[pathTeam].playoff];
+    pathSeed = probs.indexOf(Math.max(...probs)) + 1;
+  }
+  const cell = (id, s, p) => `<td style="--p:${Math.min(1, p * 1.25).toFixed(2)}" class="${id === pathTeam && s === pathSeed ? 'picked' : ''}"><button type="button" data-cs-path="${id}:${s}" aria-label="How ${escapeHtml(teamName(id))} gets ${csSeedLabel(s, spots)}">${p >= 0.005 ? csPct(p) + '%' : ''}</button></td>`;
   return `
-    <p class="cs-note">Chance of each seed, from 10,000 simulated finishes using this week's win odds and projections.</p>
+    <p class="cs-note">Chance of each seed, from 10,000 simulated finishes using this week's win odds and projections. Tap any box to see what has to happen.</p>
     <div class="cs-seed-wrap"><table class="cs-seeds">
       <thead><tr><th>Team</th>${Array.from({ length: spots }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Out</th></tr></thead>
       <tbody>${ids.map((id) => `
         <tr class="${id === state.myTeamId ? 'me' : ''}">
           <th>${teamLogoHTML(teamById(id), 18)}<span class="cs-long-name">${escapeHtml(teamName(id))}</span><span class="cs-abbr">${escapeHtml(teamById(id)?.abbrev || teamName(id).slice(0, 4))}</span></th>
-          ${sim.teams[id].seeds.map(cell).join('')}${cell(1 - sim.teams[id].playoff)}
+          ${sim.teams[id].seeds.map((p, i) => cell(id, i + 1, p)).join('')}${cell(id, spots + 1, 1 - sim.teams[id].playoff)}
         </tr>`).join('')}</tbody>
-    </table></div>`;
+    </table></div>
+    ${pathTeam != null ? csPathHTML(inp, sim, pathTeam, pathSeed) : ''}`;
 }
 
 // results: Map 'a-b' -> winner id (final bracket only).
@@ -6074,12 +6127,14 @@ function renderClinchScenarios() {
   const prefs = readCsPrefs();
   if (!final && (weeksLeft === 0 || weeksLeft > 3)) { card.hidden = true; return; }
 
-  const sig = JSON.stringify([inp, state.myTeamId, prefs.tab, prefs.matchups, final,
+  const sig = JSON.stringify([inp, state.myTeamId, prefs.tab, prefs.matchups, prefs.pathTeam, prefs.pathSeed, final,
     final ? state.schedule.filter((m) => m.matchupPeriodId > inp.regular).map((m) => m.winner) : 0]);
   if (sig === csCache.sig && !card.hidden) return;
   csCache.sig = sig;
+  // Restore open/closed only when the card first appears, so a redraw never
+  // folds it shut under the reader's thumb.
+  if (card.hidden) card.open = !!prefs.open;
   card.hidden = false;
-  card.open = !!prefs.open;
 
   const order = state.teams.map((t) => t.id); // current seed order
   const sub = $('#clinch-sub');
@@ -6123,7 +6178,7 @@ function renderClinchScenarios() {
     content += `<div class="cs-locked">${csLockedHTML(res, order)}</div>`;
     content += alive.map((id) => csTeamCardHTML(teamById(id), res.teams[id], sim.teams[id], res.games, prefs.matchups)).join('');
   } else if (tab === 'seeds') {
-    content = csSeedsHTML(sim, inp.spots, order);
+    content = csSeedsHTML(inp, sim, inp.spots, order, prefs);
   } else {
     content = csBracketsTabHTML(inp, sim, paths);
   }
@@ -6142,7 +6197,15 @@ function wireClinchCard() {
   card.addEventListener('toggle', () => writeCsPrefs({ open: card.open }));
   $('#clinch-content').addEventListener('click', (e) => {
     const t = e.target.closest('[data-cs-tab]');
-    if (t) { writeCsPrefs({ tab: t.dataset.csTab }); renderClinchScenarios(); }
+    if (t) { writeCsPrefs({ tab: t.dataset.csTab }); renderClinchScenarios(); return; }
+    const path = e.target.closest('[data-cs-path]');
+    if (path) {
+      const [team, seed] = path.dataset.csPath.split(':').map(Number);
+      writeCsPrefs({ pathTeam: team, pathSeed: seed });
+      renderClinchScenarios();
+      // From the table, bring the answer into view.
+      if (path.closest('.cs-seeds')) $('#cs-path')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   });
   $('#clinch-content').addEventListener('change', (e) => {
     if (e.target.matches('[data-cs="matchups"]')) { writeCsPrefs({ matchups: e.target.checked }); renderClinchScenarios(); }
@@ -7515,7 +7578,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.40.1';
+const BUILD_ID = '1.41.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

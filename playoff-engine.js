@@ -263,7 +263,7 @@
           R.forEach((xi, b) => {
             if (!(t.pReq & (1 << b))) return;
             prob *= pfProb[b];
-            lits.push({ type: 'pf', team: teams[xi].id, lead: Math.round(leadOf(xi) * 100) / 100 });
+            lits.push({ type: 'pf', team: teams[xi].id, lead: Math.round(leadOf(xi) * 100) / 100, ahead: true, prob: pfProb[b] });
           });
           return { lits, prob };
         });
@@ -376,5 +376,177 @@
     return type ? { type, n } : null;
   }
 
-  return { SD, MAX_EXACT, normCdf, remainingGames, prepGames, clinchScenarios, simulate, bracketFromSeeds, playoffResults, streakOf, pfAheadProb };
+  /* Paths to one exact seed (or to missing the playoffs: seed = spots + 1).
+   * Unlike clinching, landing an exact seed can need T to finish BEHIND a
+   * tied team on points, so PF literals carry ahead: true/false.
+   * Returns null when too many games are left to enumerate, else
+   *   { status: 'locked'|'impossible'|'possible', terms: Term[] }
+   * with the same Term/Lit shapes as clinchScenarios (pf lits add `ahead`). */
+  function seedScenarios({ teams, games, teamId, seed, spots = 6 }) {
+    const G = prepGames(teams, games);
+    const nG = G.length;
+    if (nG > MAX_EXACT) return null;
+    const ti = teams.findIndex((t) => t.id === teamId);
+    if (ti < 0) return null;
+    const T = teams[ti];
+    // Allowed range for the number of teams finishing above T.
+    const lo = seed > spots ? spots : seed - 1;
+    const hi = seed > spots ? teams.length - 1 : seed - 1;
+    const base = teams.map(winsOf);
+    const idx = new Map(teams.map((t, i) => [t.id, i]));
+    const nMask = 1 << nG, full = nMask - 1;
+
+    const winsByMask = new Array(nMask);
+    const maskProb = new Float64Array(nMask);
+    for (let m = 0; m < nMask; m++) {
+      const w = base.slice();
+      let p = 1;
+      for (let g = 0; g < nG; g++) {
+        const home = (m >> g) & 1;
+        w[idx.get(home ? G[g].home : G[g].away)] += 1;
+        p *= home ? G[g].homeWinProb : 1 - G[g].homeWinProb;
+      }
+      winsByMask[m] = w;
+      maskProb[m] = p;
+    }
+
+    const R = [];
+    teams.forEach((x, xi) => {
+      if (xi === ti) return;
+      for (let m = 0; m < nMask; m++) if (winsByMask[m][xi] === winsByMask[m][ti]) { R.push(xi); return; }
+    });
+    const rBit = new Map(R.map((xi, b) => [xi, 1 << b]));
+    const fullP = (1 << R.length) - 1;
+    const pfProb = R.map((xi) => pfAheadProb(T, teams[xi], G));
+    const leadOf = (xi) => T.pf - teams[xi].pf;
+
+    // p bit set = T finishes ahead of that team on points.
+    const above = (m, p) => {
+      const w = winsByMask[m];
+      let c = 0;
+      for (let xi = 0; xi < teams.length; xi++) {
+        if (xi === ti) continue;
+        if (w[xi] > w[ti] || (w[xi] === w[ti] && !(p & rBit.get(xi)))) c++;
+      }
+      return c;
+    };
+    const ok = (m, p) => { const a = above(m, p); return a >= lo && a <= hi; };
+
+    // Status over every outcome and every points finish.
+    let any = false, all = true;
+    for (let m = 0; m < nMask && (all || !any); m++) {
+      for (let p = 0; p <= fullP; p++) {
+        if (ok(m, p)) any = true; else all = false;
+        if (any && !all) break;
+      }
+    }
+    if (!any) return { status: 'impossible', terms: [] };
+    if (all) return { status: 'locked', terms: [] };
+
+    // Seeds: each outcome, with the points finishes against tied teams it needs.
+    const seeds = [];
+    for (let m = 0; m < nMask; m++) {
+      const w = winsByMask[m];
+      let a = 0;
+      const tied = [];
+      for (let xi = 0; xi < teams.length; xi++) {
+        if (xi === ti) continue;
+        if (w[xi] > w[ti]) a++;
+        else if (w[xi] === w[ti]) tied.push(xi);
+      }
+      const kLo = Math.max(0, lo - a), kHi = Math.min(tied.length, hi - a);
+      if (kLo > kHi) continue;
+      const pCare = tied.reduce((acc, xi) => acc | rBit.get(xi), 0);
+      // k tied teams finish ahead of T; prefer the ones T trails most.
+      tied.sort((x, y) => leadOf(x) - leadOf(y));
+      let made = 0;
+      for (let k = kLo; k <= kHi && made < MAX_PF_COMBOS; k++) {
+        combos(tied, k).slice(0, MAX_PF_COMBOS - made).forEach((beatT) => {
+          made++;
+          let pVal = pCare, pr = maskProb[m];
+          tied.forEach((xi) => {
+            const b = R.indexOf(xi);
+            if (beatT.includes(xi)) { pVal &= ~rBit.get(xi); pr *= 1 - pfProb[b]; } else pr *= pfProb[b];
+          });
+          seeds.push({ m, pCare, pVal, prob: pr });
+        });
+      }
+    }
+    seeds.sort((a, b) => b.prob - a.prob);
+
+    // A term holds if every outcome and points finish it allows lands the seed.
+    const valid = (care, val, pCare, pVal) => {
+      const free = full & ~care, pFree = fullP & ~pCare;
+      let s = free;
+      for (;;) {
+        let q = pFree;
+        for (;;) {
+          if (!ok((val & care) | s, (pVal & pCare) | q)) return false;
+          if (q === 0) break;
+          q = (q - 1) & pFree;
+        }
+        if (s === 0) return true;
+        s = (s - 1) & free;
+      }
+    };
+    const covers = (t, sd) => (sd.m & t.care) === t.val
+      && (t.pCare & ~sd.pCare) === 0 && (sd.pVal & t.pCare) === t.pVal;
+
+    const ownGames = [], otherGames = [];
+    for (let g = 0; g < nG; g++) (G[g].home === T.id || G[g].away === T.id ? ownGames : otherGames).push(g);
+
+    const found = [];
+    seeds.forEach((sd) => {
+      if (found.some((t) => covers(t, sd))) return;
+      let care = full, val = sd.m, pCare = sd.pCare, pVal = sd.pVal;
+      for (let b = 0; b < R.length; b++) {
+        const bit = 1 << b;
+        if (!(pCare & bit)) continue;
+        if (valid(care, val, pCare & ~bit, pVal & ~bit)) { pCare &= ~bit; pVal &= ~bit; }
+      }
+      [...otherGames, ...ownGames].forEach((g) => {
+        const bit = 1 << g;
+        if (valid(care & ~bit, val & ~bit, pCare, pVal)) { care &= ~bit; val &= ~bit; }
+      });
+      found.push({ care, val: val & care, pCare, pVal: pVal & pCare });
+    });
+
+    const left = new Set(seeds.map((_, i) => i));
+    const chosen = [];
+    while (left.size) {
+      let best = null, bestN = 0;
+      found.forEach((t) => {
+        if (chosen.includes(t)) return;
+        let n = 0;
+        left.forEach((i) => { if (covers(t, seeds[i])) n++; });
+        if (n > bestN) { bestN = n; best = t; }
+      });
+      if (!best) break;
+      chosen.push(best);
+      [...left].forEach((i) => { if (covers(best, seeds[i])) left.delete(i); });
+    }
+
+    const terms = chosen.map((t) => {
+      const lits = [];
+      let prob = 1;
+      [...ownGames, ...otherGames].forEach((g) => {
+        if (!(t.care & (1 << g))) return;
+        const homeWon = !!(t.val & (1 << g));
+        prob *= homeWon ? G[g].homeWinProb : 1 - G[g].homeWinProb;
+        lits.push({ type: 'game', game: g, week: G[g].week,
+          winner: homeWon ? G[g].home : G[g].away, loser: homeWon ? G[g].away : G[g].home });
+      });
+      R.forEach((xi, b) => {
+        if (!(t.pCare & (1 << b))) return;
+        const ahead = !!(t.pVal & (1 << b));
+        prob *= ahead ? pfProb[b] : 1 - pfProb[b];
+        lits.push({ type: 'pf', team: teams[xi].id, lead: Math.round(leadOf(xi) * 100) / 100, ahead, prob: ahead ? pfProb[b] : 1 - pfProb[b] });
+      });
+      return { lits, prob };
+    });
+    terms.sort((a, b) => a.lits.length - b.lits.length || b.prob - a.prob);
+    return { status: 'possible', terms };
+  }
+
+  return { SD, MAX_EXACT, normCdf, remainingGames, prepGames, clinchScenarios, seedScenarios, simulate, bracketFromSeeds, playoffResults, streakOf, pfAheadProb };
 });
