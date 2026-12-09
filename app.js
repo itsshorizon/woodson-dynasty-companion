@@ -660,8 +660,29 @@ async function updateTradeBlockInterest(entryId, interestedTeamIds) {
   return res.json();
 }
 
+// Who rosters this player right now, per the live ESPN data (null if nobody / not loaded).
+function currentOwnerIdOf(playerId) {
+  const pid = parseInt(playerId, 10);
+  const t = state.teams.find((team) => team.roster.some((r) => r.id === pid));
+  return t ? t.id : null;
+}
+
+// A row goes stale once its player changes hands: the block listing and any
+// interest marks were aimed at the old owner, so they don't carry over to the
+// new one. Rows for released players (no current owner) stay as they were.
+function isStaleBlockEntry(e) {
+  const owner = currentOwnerIdOf(e.playerId);
+  return owner != null && String(owner) !== String(e.ownerTeamId);
+}
+
+// Trade block rows that still match current rosters. Use this, not state.tradeBlock,
+// anywhere a row is matched to a player.
+function liveTradeBlock() {
+  return state.tradeBlock.filter((e) => !isStaleBlockEntry(e));
+}
+
 function findBlockEntry(playerId) {
-  return state.tradeBlock.find((e) => String(e.playerId) === String(playerId));
+  return liveTradeBlock().find((e) => String(e.playerId) === String(playerId));
 }
 
 /* ----------------------- Standings / Scores + Power Ranks ----------------------- */
@@ -2520,7 +2541,7 @@ function updateOfferCount() {
 function tradeBlockEntries() {
   // Beta 1.3 secondary guard: re-sanitize before rendering in case any ghost rows
   // slipped through. Beta 1.8: only 'tb_' rows are public; 'int_' rows stay hidden.
-  return sanitizeTradeBlockRows(state.tradeBlock)
+  return sanitizeTradeBlockRows(liveTradeBlock())
     .filter((e) => e.entryId && e.entryId.startsWith('tb_'));
 }
 
@@ -4789,11 +4810,11 @@ function renderHistoryCard(trade) {
 // For each of my players that someone else has flagged as Interested, show a tiny alert card.
 function renderMyInterestAlerts(team) {
   const myPlayerIds = new Set(team.roster.map((p) => String(p.id)));
-  const alerts = state.tradeBlock
-    .filter((e) => myPlayerIds.has(String(e.playerId)))
+  const alerts = liveTradeBlock()
+    .filter((e) => myPlayerIds.has(String(e.playerId)) && String(e.ownerTeamId) === String(team.id))
     .map((e) => {
       // Skip my own team: interest I marked before trading for the player is stale.
-      const ids = (safeParse(e.interestedTeamIds) || []).map((x) => parseInt(x, 10)).filter((id) => id !== team.id);
+      const ids = (safeParse(e.interestedTeamIds) || []).map((x) => parseInt(x, 10)).filter((id) => String(id) !== String(team.id));
       const names = ids.map((id) => teamName(id)).filter(Boolean);
       return { entry: e, interestedNames: names };
     })
@@ -7494,7 +7515,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.40.0';
+const BUILD_ID = '1.40.1';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

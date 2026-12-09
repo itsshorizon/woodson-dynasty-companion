@@ -1,11 +1,8 @@
 {
-  "version": "1.40.0",
-  "title": "🏆 Clinch Scenarios",
+  "version": "1.40.1",
+  "title": "🧹 Cleaner Trade Block",
   "notes": [
-    "🏆 New Clinch Scenarios bar under the Front Page on Standings. Tap it to see exactly what each team needs to clinch a bye or a playoff spot, like \"Win + Dog Team loss\" or \"Stay ahead of X in total points\".",
-    "🔀 Turn on Show matchups to see the games that decide each team's fate, with win odds and projections.",
-    "📊 Seeds: each team's chance of finishing 1st through 6th, from 10,000 simulated finishes.",
-    "🧩 Brackets: the most likely playoff brackets, plus what yours looks like if you win or lose this week.",
-    "🔒 Teams that have clinched or been eliminated are listed at the top. Seeds go by record, then total points."
+    "🧹 Trade Block listings disappear once the player changes teams, so you won't see old listings or interest aimed at his previous owner.",
+    "🔔 \"Someone's interested\" alerts only show for players you own right now, and never list you as interested in your own player."
   ]
 }
