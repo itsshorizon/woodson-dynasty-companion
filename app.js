@@ -386,6 +386,16 @@ async function loadLeagueData(silent = false) {
     const raw = await fetchLeague(['mTeam', 'mRoster', 'mMatchup', 'mMatchupScore', 'mStandings', 'mSettings', 'mStatProj']);
     state.teams = parseTeams(raw).sort((a, b) => a.playoffSeed - b.playoffSeed);
     state.playoffTeamCount = raw.settings?.scheduleSettings?.playoffTeamCount || 6;
+    // Regular season length and playoff byes, for Clinch Scenarios.
+    {
+      const ss = raw.settings?.scheduleSettings || {};
+      const regular = ss.matchupPeriodCount || 14;
+      const periods = Object.keys(ss.matchupPeriods || {}).length;
+      const rounds = Math.ceil(Math.max(0, periods - regular) / (ss.playoffMatchupPeriodLength || 1));
+      const spots = state.playoffTeamCount;
+      state.regularSeasonWeeks = regular;
+      state.playoffByes = rounds ? Math.max(0, Math.min(spots, 2 ** rounds - spots)) : (spots === 6 ? 2 : 0);
+    }
     state.matchups = parseMatchups(raw);
     state.lastFullLoad = Date.now();
     state.schedule = raw.schedule || [];
@@ -4555,6 +4565,7 @@ function setMyTeamId(id) {
   localStorage.setItem('myTeamId', String(id));
   renderScores(); // re-pin "Your Matchup"
   updateOfferCount();
+  renderClinchScenarios(); // your team is pinned first there too
   if (typeof rxRefreshAll === 'function') rxRefreshAll(); // "mine" highlights follow the team
   if (typeof actDataChanged === 'function') actDataChanged();
   if (typeof pushTeamChanged === 'function') pushTeamChanged();
@@ -5304,6 +5315,7 @@ async function livePollTick() {
         state.scoresSig = scoresSig;
         renderScores();
       }
+      renderClinchScenarios(); // no-op unless records or win odds changed
     }
   } catch (err) {
     console.warn('Live poll failed:', err);
@@ -5330,6 +5342,7 @@ async function boot() {
   $('#standings-content').innerHTML = skeletonRows(8);
   $('#scores-content').innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton skel-match"></div>').join('');
   renderFrontPageSkeleton();
+  wireClinchCard();
   // The story doesn't depend on ESPN, so fetch it alongside instead of after.
   fetchFrontPageRows().then(renderFrontPage);
 
@@ -5349,6 +5362,7 @@ async function boot() {
   if (ok) {
     renderStandings();
     renderScores();
+    renderClinchScenarios();
     renderScheduleLuckChart();
     state.standingsSig = standingsSignature();
     state.scoresSig = scoresSignature();
@@ -5816,6 +5830,302 @@ function renderFrontPage(rows) {
   el.querySelector('.fp-headline').onclick = () => { if (mode === 'collapsed') setMode('preview'); };
   el.querySelector('[data-fp="more"]').onclick = () => setMode(mode === 'expanded' ? 'preview' : 'expanded');
   el.querySelector('[data-fp="archive"]').onclick = () => openNewsletterArchive(rows);
+}
+
+/* -------- Clinch Scenarios (Beta 1.36) --------
+ * Under the Front Page while 3 or fewer regular-season weeks remain.
+ *   Clinch    per team: "Clinches a bye with" / "Clinches a playoff spot with"
+ *             (exact, from every win/loss outcome; see playoff-engine.js)
+ *   Seeds     odds of each seed, from 10,000 simulated finishes
+ *   Brackets  most likely brackets, and yours if you win or lose
+ * After the regular season it shows the real seeds and bracket instead.
+ * Seeding rule: best record, then total points.
+ */
+const CS_KEY = 'csPrefs'; // { open, tab, matchups }
+const CS_MIN_PROB = 0.005; // conditions rarer than this are counted, not listed
+const CS_MAX_ROWS = 6;
+let csCache = { sig: null, res: null, sim: null, paths: null };
+
+function readCsPrefs() {
+  try { return { tab: 'clinch', matchups: false, ...(JSON.parse(localStorage.getItem(CS_KEY)) || {}) }; } catch (err) { return { tab: 'clinch', matchups: false }; }
+}
+function writeCsPrefs(patch) {
+  try { localStorage.setItem(CS_KEY, JSON.stringify({ ...readCsPrefs(), ...patch })); } catch (err) { /* storage blocked */ }
+}
+
+function clinchInputs() {
+  const regular = state.regularSeasonWeeks || 14;
+  const winProbs = {};
+  state.matchups.forEach((m) => {
+    if (m.home.winProb != null) winProbs[`${m.week}:${m.home.teamId}-${m.away.teamId}`] = m.home.winProb;
+  });
+  return {
+    regular,
+    spots: state.playoffTeamCount || 6,
+    byes: state.playoffByes ?? 2,
+    teams: state.teams.map((t) => ({ id: t.id, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties, pf: t.pf })),
+    games: PlayoffEngine.remainingGames(state.schedule, regular, winProbs),
+  };
+}
+
+const csPct = (p) => (p >= 0.995 && p < 1 ? '>99' : p > 0 && p < 0.005 ? '<1' : String(Math.round(p * 100)));
+const csRecord = (t) => `${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}`;
+const csName = (id) => `<b>${escapeHtml(teamName(id))}</b>`;
+
+// One condition: Win + Jek Porkins loss + Stay ahead of X in total points (lead: 12.30)
+function csTermHTML(term, t) {
+  const myWins = t.wins + 0.5 * t.ties;
+  return term.lits.map((l) => {
+    if (l.type === 'pf') {
+      return l.lead >= 0
+        ? `Stay ahead of ${csName(l.team)} in total points <span class="cs-lead">(lead: ${l.lead.toFixed(2)})</span>`
+        : `Pass ${csName(l.team)} in total points <span class="cs-lead">(behind: ${Math.abs(l.lead).toFixed(2)})</span>`;
+    }
+    if (l.winner === t.id) return '<b class="cs-w">Win</b>';
+    if (l.loser === t.id) return '<b class="cs-l">Loss</b>';
+    // Name the side of that game that's closer to this team in the standings.
+    const w = teamById(l.winner), lo = teamById(l.loser);
+    const gap = (x) => Math.abs((x.wins + 0.5 * x.ties) - myWins);
+    return gap(lo) <= gap(w) ? `${csName(l.loser)} loss` : `${csName(l.winner)} win`;
+  }).join('<span class="cs-plus">+</span>');
+}
+
+function csTierHTML(tier, label, t) {
+  const shown = tier.terms.filter((x) => x.prob >= CS_MIN_PROB);
+  const rows = shown.slice(0, CS_MAX_ROWS);
+  const hidden = tier.terms.length - rows.length;
+  return `
+    <div class="cs-tier">
+      <div class="cs-tier-h"><span class="cs-check" aria-hidden="true">✓</span>Clinches ${label} with</div>
+      ${rows.length ? rows.map((x, i) => `
+        <div class="cs-row"><div>${csTermHTML(x, t)}</div>${i < rows.length - 1 ? '<span class="cs-or">OR</span>' : ''}</div>`).join('')
+        : '<div class="cs-row cs-long"><div>Only with a huge swing in total points</div></div>'}
+      ${hidden > 0 && rows.length ? `<div class="cs-more">+ ${hidden} long-shot way${hidden === 1 ? '' : 's'} (big points swings)</div>` : ''}
+    </div>`;
+}
+
+function csGameHTML(g) {
+  const side = (id, p, proj, right = false) => `
+      <div class="cs-side ${right ? 'cs-side-r' : ''} ${id === state.myTeamId ? 'me' : ''}">
+        ${teamLogoHTML(teamById(id), 26)}
+        <div class="cs-side-txt">
+          <div class="cs-side-name">${escapeHtml(teamName(id))}</div>
+          <div class="cs-side-sub"><b class="${p >= 0.5 ? 'fav' : ''}">${Math.round(p * 100)}%</b> · ${proj.toFixed(1)}</div>
+        </div>
+      </div>`;
+  const pa = 1 - g.homeWinProb;
+  return `
+    <div class="cs-game">
+      ${side(g.away, pa, g.awayProj)}
+      <span class="cs-vs">vs</span>
+      ${side(g.home, g.homeWinProb, g.homeProj, true)}
+      <div class="wp cs-wp"><div class="wp-bar"><i class="wp-away ${pa > 0.5 ? 'fav' : ''}" style="width:${Math.round(pa * 100)}%"></i><i class="wp-home ${pa < 0.5 ? 'fav' : ''}" style="width:${100 - Math.round(pa * 100)}%"></i></div></div>
+    </div>`;
+}
+
+function csTeamCardHTML(t, r, odds, games, showMatchups) {
+  const st = PlayoffEngine.streakOf(state.schedule, t.id, state.regularSeasonWeeks || 14);
+  const streak = st ? `<span class="cs-streak ${st.type === 'W' ? 'up' : 'down'}">${st.type === 'W' ? '▲' : '▼'} ${st.n}${st.type}</span>` : '';
+  const parts = [];
+  if (r.bye.status === 'alive') parts.push(csTierHTML(r.bye, 'a bye', t));
+  if (r.playoff.status === 'clinched' && r.bye.status !== 'clinched') parts.push('<div class="cs-done">✓ Clinched a playoff spot</div>');
+  if (r.playoff.status === 'alive') parts.push(csTierHTML(r.playoff, 'a playoff spot', t));
+  // The games its conditions mention, its own first.
+  let gameIdx = [];
+  if (showMatchups) {
+    const used = new Set();
+    [r.bye, r.playoff].forEach((tier) => tier.terms.filter((x) => x.prob >= CS_MIN_PROB).slice(0, CS_MAX_ROWS)
+      .forEach((x) => x.lits.forEach((l) => { if (l.type === 'game') used.add(l.game); })));
+    games.forEach((g, i) => { if (g.home === t.id || g.away === t.id) used.add(i); });
+    gameIdx = [...used].sort((a, b) => {
+      const own = (i) => (games[i].home === t.id || games[i].away === t.id ? 0 : 1);
+      return own(a) - own(b) || games[a].week - games[b].week;
+    });
+  }
+  return `
+    <div class="cs-team ${t.id === state.myTeamId ? 'me' : ''}">
+      <div class="cs-team-h">
+        ${teamLogoHTML(t, 34)}
+        <div class="cs-team-txt">
+          <div class="cs-team-name">${escapeHtml(t.name)}</div>
+          <div class="cs-team-sub">${csRecord(t)} ${streak}</div>
+        </div>
+        <div class="cs-odds">
+          <span><b>${csPct(odds.playoff)}%</b> playoffs</span>
+          <span><b>${csPct(odds.bye)}%</b> bye</span>
+        </div>
+      </div>
+      ${parts.join('')}
+      ${gameIdx.length ? `<div class="cs-games">${gameIdx.map((i) => csGameHTML(games[i])).join('')}</div>` : ''}
+    </div>`;
+}
+
+// Settled teams in one strip: locked byes, locked playoff spots, eliminated.
+function csLockedHTML(res, order) {
+  const group = (label, cls, ids) => (ids.length ? `
+    <div class="cs-lock-row"><span class="cs-lock-lbl ${cls}">${label}</span>
+      ${ids.map((id) => `<span class="cs-chip ${id === state.myTeamId ? 'me' : ''}">${teamLogoHTML(teamById(id), 18)}${escapeHtml(teamName(id))}</span>`).join('')}
+    </div>` : '');
+  const st = (id) => res.teams[id];
+  return group('Clinched bye', 'bye', order.filter((id) => st(id).bye.status === 'clinched'))
+    + group('In the playoffs', 'in', order.filter((id) => st(id).playoff.status === 'clinched' && st(id).bye.status === 'eliminated'))
+    + group('Eliminated', 'out', order.filter((id) => st(id).playoff.status === 'eliminated'));
+}
+
+function csSeedsHTML(sim, spots, order) {
+  const ids = order.filter((id) => sim.teams[id].playoff > 0)
+    .sort((a, b) => {
+      const ev = (id) => sim.teams[id].seeds.reduce((acc, p, i) => acc + p * (i + 1), 0) + (1 - sim.teams[id].playoff) * (spots + 1);
+      return ev(a) - ev(b);
+    });
+  const cell = (p) => `<td style="--p:${Math.min(1, p * 1.25).toFixed(2)}">${p >= 0.005 ? csPct(p) + '%' : ''}</td>`;
+  return `
+    <p class="cs-note">Chance of each seed, from 10,000 simulated finishes using this week's win odds and projections.</p>
+    <div class="cs-seed-wrap"><table class="cs-seeds">
+      <thead><tr><th>Team</th>${Array.from({ length: spots }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Out</th></tr></thead>
+      <tbody>${ids.map((id) => `
+        <tr class="${id === state.myTeamId ? 'me' : ''}">
+          <th>${teamLogoHTML(teamById(id), 18)}<span class="cs-long-name">${escapeHtml(teamName(id))}</span><span class="cs-abbr">${escapeHtml(teamById(id)?.abbrev || teamName(id).slice(0, 4))}</span></th>
+          ${sim.teams[id].seeds.map(cell).join('')}${cell(1 - sim.teams[id].playoff)}
+        </tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+// results: Map 'a-b' -> winner id (final bracket only).
+function csBracketHTML(seeds, byes, results = null) {
+  const b = PlayoffEngine.bracketFromSeeds(seeds, byes);
+  const won = (a, c) => results?.get([a.id, c.id].sort((x, y) => x - y).join('-'));
+  const tm = (x, w) => `<div class="cs-bk-team ${x.id === state.myTeamId ? 'me' : ''} ${w === x.id ? 'won' : w ? 'lost' : ''}"><span class="cs-seed">${x.seed}</span>${teamLogoHTML(teamById(x.id), 18)}<span class="cs-bk-name">${escapeHtml(teamName(x.id))}</span></div>`;
+  const r1Winner = (g) => { const w = won(g[0], g[1]); return w ? g.find((x) => x.id === w) : null; };
+  const semiWinners = [];
+  const semis = b.semis.map((s) => {
+    const g = b.round1[s.vsGame];
+    const opp = g ? r1Winner(g) : null;
+    const w = opp ? won(s.team, opp) : null;
+    if (w) semiWinners.push(w === s.team.id ? s.team : opp);
+    return `<div class="cs-bk-game">${tm(s.team, w)}${opp ? tm(opp, w)
+      : `<div class="cs-bk-team tbd">Winner of ${g ? g.map((x) => x.seed).join('/') : '—'}</div>`}</div>`;
+  });
+  let final = '';
+  if (results && semiWinners.length === 2) {
+    const w = won(semiWinners[0], semiWinners[1]);
+    final = `<div class="cs-bk-col"><h5>Final</h5><div class="cs-bk-game">${tm(semiWinners[0], w)}${tm(semiWinners[1], w)}</div></div>`;
+  }
+  return `
+    <div class="cs-bracket">
+      <div class="cs-bk-col"><h5>Round 1</h5>
+        ${b.round1.map((g) => { const w = won(g[0], g[1]); return `<div class="cs-bk-game">${tm(g[0], w)}${tm(g[1], w)}</div>`; }).join('')}
+        ${b.byes.length ? `<div class="cs-bk-byes">${b.byes.map((x) => tm(x)).join('')}<span class="cs-bk-bye-lbl">Byes</span></div>` : ''}
+      </div>
+      <div class="cs-bk-col"><h5>Semifinals</h5>${semis.join('')}</div>
+      ${final}
+    </div>`;
+}
+
+function csBracketsTabHTML(inp, sim, paths) {
+  const list = sim.brackets.map((bk, i) => `
+    <div class="cs-bk-card">
+      <div class="cs-bk-h">${i === 0 ? 'Most likely' : `Next most likely`} <span>${csPct(bk.pct)}% of finishes</span></div>
+      ${csBracketHTML(bk.seeds, inp.byes)}
+    </div>`).join('');
+  const mine = paths ? ['win', 'loss'].map((k) => {
+    const p = paths[k];
+    const bk = p.brackets[0];
+    const o = p.teams[state.myTeamId];
+    return `
+      <div class="cs-bk-card">
+        <div class="cs-bk-h">If you ${k === 'win' ? 'win' : 'lose'} this week <span>${csPct(o.playoff)}% playoffs · ${csPct(o.bye)}% bye</span></div>
+        ${bk ? csBracketHTML(bk.seeds, inp.byes) : ''}
+      </div>`;
+  }).join('') : '';
+  return `
+    <p class="cs-note">Byes go to the top ${inp.byes}. Seeds are by record, then total points. Brackets don't reseed.</p>
+    ${mine ? `<h4 class="cs-sub-h">Your path</h4>${mine}<h4 class="cs-sub-h">Whole league</h4>` : ''}
+    ${list}`;
+}
+
+function renderClinchScenarios() {
+  const card = $('#clinch-card');
+  if (!card || typeof PlayoffEngine === 'undefined' || !state.teams.length) return;
+  const inp = clinchInputs();
+  const weeksLeft = new Set(inp.games.map((g) => g.week)).size;
+  const final = !inp.games.length && state.currentWeek > inp.regular;
+  const prefs = readCsPrefs();
+  if (!final && (weeksLeft === 0 || weeksLeft > 3)) { card.hidden = true; return; }
+
+  const sig = JSON.stringify([inp, state.myTeamId, prefs.tab, prefs.matchups, final,
+    final ? state.schedule.filter((m) => m.matchupPeriodId > inp.regular).map((m) => m.winner) : 0]);
+  if (sig === csCache.sig && !card.hidden) return;
+  csCache.sig = sig;
+  card.hidden = false;
+  card.open = !!prefs.open;
+
+  const order = state.teams.map((t) => t.id); // current seed order
+  const sub = $('#clinch-sub');
+  const body = $('#clinch-content');
+
+  if (final) {
+    const seeds = state.teams.slice().sort((a, b) => a.playoffSeed - b.playoffSeed).slice(0, inp.spots).map((t) => t.id);
+    $('#clinch-title').textContent = 'Playoff Bracket';
+    sub.textContent = 'Final seeds';
+    body.innerHTML = csBracketHTML(seeds, inp.byes, PlayoffEngine.playoffResults(state.schedule, inp.regular));
+    return;
+  }
+
+  $('#clinch-title').textContent = 'Clinch Scenarios';
+  const res = PlayoffEngine.clinchScenarios(inp);
+  const sim = PlayoffEngine.simulate({ ...inp, n: 10000 });
+  // Your path: pin this week's game both ways.
+  let paths = null;
+  const myGame = inp.games.findIndex((g) => g.week === inp.games[0]?.week && (g.home === state.myTeamId || g.away === state.myTeamId));
+  if (myGame >= 0 && res.teams[state.myTeamId]?.playoff.status !== 'eliminated') {
+    const g = inp.games[myGame];
+    const opp = g.home === state.myTeamId ? g.away : g.home;
+    paths = {
+      win: PlayoffEngine.simulate({ ...inp, n: 5000, force: { [myGame]: state.myTeamId } }),
+      loss: PlayoffEngine.simulate({ ...inp, n: 5000, force: { [myGame]: opp } }),
+    };
+  }
+
+  const me = state.myTeamId != null ? sim.teams[state.myTeamId] : null;
+  sub.textContent = `Week ${inp.games[0].week}${weeksLeft > 1 ? `–${inp.regular}` : ''}`
+    + (me ? ` · You ${csPct(me.playoff)}%` : '');
+
+  const tabs = [['clinch', 'Clinch'], ['seeds', 'Seeds'], ['brackets', 'Brackets']];
+  const tab = tabs.some(([k]) => k === prefs.tab) ? prefs.tab : 'clinch';
+  let content = '';
+  if (tab === 'clinch') {
+    if (!res.exact) content += '<p class="cs-note">Too many games left to list every scenario yet. Odds below; exact conditions show up closer to the end of the season.</p>';
+    const alive = order.filter((id) => res.teams[id].bye.status === 'alive' || res.teams[id].playoff.status === 'alive');
+    // Your team first, then by current seed.
+    alive.sort((a, b) => (b === state.myTeamId) - (a === state.myTeamId));
+    content += `<div class="cs-locked">${csLockedHTML(res, order)}</div>`;
+    content += alive.map((id) => csTeamCardHTML(teamById(id), res.teams[id], sim.teams[id], res.games, prefs.matchups)).join('');
+  } else if (tab === 'seeds') {
+    content = csSeedsHTML(sim, inp.spots, order);
+  } else {
+    content = csBracketsTabHTML(inp, sim, paths);
+  }
+
+  body.innerHTML = `
+    <div class="cs-bar">
+      <div class="cs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-cs-tab="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'clinch' ? `<label class="cs-switch"><span>Show matchups</span><input type="checkbox" data-cs="matchups" ${prefs.matchups ? 'checked' : ''}><i aria-hidden="true"></i></label>` : ''}
+    </div>
+    ${content}`;
+}
+
+function wireClinchCard() {
+  const card = $('#clinch-card');
+  if (!card) return;
+  card.addEventListener('toggle', () => writeCsPrefs({ open: card.open }));
+  $('#clinch-content').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-cs-tab]');
+    if (t) { writeCsPrefs({ tab: t.dataset.csTab }); renderClinchScenarios(); }
+  });
+  $('#clinch-content').addEventListener('change', (e) => {
+    if (e.target.matches('[data-cs="matchups"]')) { writeCsPrefs({ matchups: e.target.checked }); renderClinchScenarios(); }
+  });
 }
 
 // Beta 1.10 — pop the full newsletter history (already sorted DESC by weekNumber)
@@ -7184,7 +7494,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.39.0';
+const BUILD_ID = '1.40.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

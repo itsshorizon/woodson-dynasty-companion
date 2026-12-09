@@ -1,13 +1,11 @@
 {
-  "version": "1.39.0",
-  "title": "💎 Edge: Find What the League Is Missing",
+  "version": "1.40.0",
+  "title": "🏆 Clinch Scenarios",
   "notes": [
-    "💎 New Research tab: Edge. Three deep dives that look for places where the numbers and the market disagree.",
-    "⚖️ Now vs Later: every player has a price for this year and a price for the long run. See who scores far more than his price says (buy if you're contending) and who is priced for seasons that aren't here yet (cash in). It builds a swap for you too.",
-    "📈 Diamonds: players whose role is growing before their price moves. Snap share and targets over their last 3 games, usage that says they should be scoring more, and players running hot who are due to cool off. Free agents are tagged.",
-    "🎯 Leverage: where an upgrade moves your weekly score the most, what that is worth in playoff odds, who to target, and which teams have the softest playoff weeks.",
-    "🎚️ Trade Finder has a dial: Build for later, Balanced, Win now. Every deal now shows the trade-off in plain words, like \"You give up 796 long-term value to add 412 win-now value.\"",
-    "🎨 A much bigger visual cleanup: no outlines. Rosters and standings are clean lists, tabs are underlined text, and chips and buttons are soft fills.",
-    "🛠️ Fixed the Waivers screen in Compact, where names were cut off and stats stacked on top of each other. \"INJURY_RESERVE\" now just says IR."
+    "🏆 New Clinch Scenarios bar under the Front Page on Standings. Tap it to see exactly what each team needs to clinch a bye or a playoff spot, like \"Win + Dog Team loss\" or \"Stay ahead of X in total points\".",
+    "🔀 Turn on Show matchups to see the games that decide each team's fate, with win odds and projections.",
+    "📊 Seeds: each team's chance of finishing 1st through 6th, from 10,000 simulated finishes.",
+    "🧩 Brackets: the most likely playoff brackets, plus what yours looks like if you win or lose this week.",
+    "🔒 Teams that have clinched or been eliminated are listed at the top. Seeds go by record, then total points."
   ]
 }
