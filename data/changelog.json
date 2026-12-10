@@ -1,6 +1,37 @@
 {
  "entries": [
   {
+   "version": "1.41.0",
+   "title": "🎯 Paths to Every Seed",
+   "date": "2026-12-09T10:50:35-05:00",
+   "notes": [
+    "🎯 Clinch Scenarios > Seeds: tap any box in the table to see exactly what has to happen for that team to land that seed, like \"Win + Flaming Dragon loss\". Tap Out to see how a team misses the playoffs.",
+    "🔢 Use the seed buttons under the table to flip between seeds for the same team. Your team and its most likely seed show first.",
+    "🧹 Points-tiebreak conditions a team is almost sure to meet (big leads) are folded into one short line, on the Clinch tab too."
+   ]
+  },
+  {
+   "version": "1.40.1",
+   "title": "🧹 Cleaner Trade Block",
+   "date": "2026-12-09T10:29:07-05:00",
+   "notes": [
+    "🧹 Trade Block listings disappear once the player changes teams, so you won't see old listings or interest aimed at his previous owner.",
+    "🔔 \"Someone's interested\" alerts only show for players you own right now, and never list you as interested in your own player."
+   ]
+  },
+  {
+   "version": "1.40.0",
+   "title": "🏆 Clinch Scenarios",
+   "date": "2026-12-09T10:01:47-05:00",
+   "notes": [
+    "🏆 New Clinch Scenarios bar under the Front Page on Standings. Tap it to see exactly what each team needs to clinch a bye or a playoff spot, like \"Win + Dog Team loss\" or \"Stay ahead of X in total points\".",
+    "🔀 Turn on Show matchups to see the games that decide each team's fate, with win odds and projections.",
+    "📊 Seeds: each team's chance of finishing 1st through 6th, from 10,000 simulated finishes.",
+    "🧩 Brackets: the most likely playoff brackets, plus what yours looks like if you win or lose this week.",
+    "🔒 Teams that have clinched or been eliminated are listed at the top. Seeds go by record, then total points."
+   ]
+  },
+  {
    "version": "1.39.0",
    "title": "💎 Edge: Find What the League Is Missing",
    "date": "2026-11-17T01:33:19Z",
