@@ -6320,3 +6320,52 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 .cs-seed-chip.faint:not(.on) { opacity: .45; }
 [data-density="simple"] .cs-seed-chip { height: 40px; min-width: 44px; font-size: 14px; }
 @media (max-width: 480px) { .cs-seeds td button { padding: 6px 1px; } }
+
+/* ---------- Vault > Records: Touchdown Luck + League Median (td-luck.js) ---------- */
+.tdl { --tdl-good: var(--green); --tdl-bad: var(--red); }
+:root[data-theme="light"] .tdl { --tdl-good: #2f7d00; --tdl-bad: #c81e42; }
+.tdl-good { color: var(--tdl-good); }
+.tdl-bad { color: var(--tdl-bad); }
+.tdl-dim { color: var(--text-mute); font-weight: 600; }
+.tdl-tabs .seg-btn { padding: 10px 4px; min-width: 0; }
+.tdl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tdl-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: var(--radius-sm); background: var(--bg-elev-2); }
+.tdl-stat span { font-size: 11px; font-weight: 700; line-height: 1.25; color: var(--text-dim); }
+.tdl-stat b { margin-top: auto; font-size: 26px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tdl-stat small { font-size: 11px; line-height: 1.25; color: var(--text-dim); }
+.tdl-read { margin: 14px 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); }
+.tdl-read b:not([class*="tdl-"]) { color: var(--text); }
+.tdl-h { margin: 20px 0 8px; font-size: 14px; font-weight: 800; color: var(--text); }
+.tdl-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-dim); }
+.tdl-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; color: var(--text-dim); }
+.tdl-list li { padding: 8px 0; border-top: 1px solid var(--border); }
+.tdl-list li:first-child { border-top: 0; }
+.tdl-list b { color: var(--text); }
+.tdl-wk { display: grid; grid-template-columns: 38px minmax(0, 1fr) 32px 36px 32px; gap: 6px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border); text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tdl-wk > b { font-size: 17px; line-height: 1.2; }
+.tdl-wk > .tdl-dim { line-height: 1.6; }
+.tdl-wk-head { padding: 0 0 4px; border-top: 0; font-size: 11px; font-weight: 700; color: var(--text-dim); }
+.tdl-res { text-align: left; font-weight: 900; }
+.tdl-res small { display: block; font-size: 11px; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.tdl-res-W { color: var(--tdl-good); }
+.tdl-res-L { color: var(--tdl-bad); }
+.tdl-wk-main { text-align: left; min-width: 0; }
+.tdl-wk-main > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdl-wk-main > small { font-size: 12px; color: var(--text-dim); }
+.tdl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tdl-tags:empty { display: none; }
+.tdl-tag { padding: 2px 7px; border-radius: 6px; background: var(--bg-elev-2); font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--text-dim); }
+.tdl-tag-me { color: var(--text); }
+.tdl-scroll { overflow-x: auto; border-radius: var(--radius-sm); background: var(--bg-elev-2); }
+.tdl-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tdl-table th, .tdl-table td { padding: 9px 8px; text-align: right; white-space: nowrap; }
+.tdl-table th { font-size: 11px; font-weight: 700; color: var(--text-dim); }
+.tdl-table th button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tdl-table th:first-child, .tdl-table td:first-child { position: sticky; left: 0; max-width: 138px; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 700; background: var(--bg-elev-2); }
+.tdl-table tbody tr { border-top: 1px solid var(--border); }
+.tdl-table tr.mine td { font-weight: 800; background: var(--bg-elev); }
+.tdl-table tr.cut { border-bottom: 2px solid var(--tab-accent); }
+@media (min-width: 700px) { .tdl-table th:first-child, .tdl-table td:first-child { max-width: none; } }
+.tdl-how { margin-top: 12px; font-size: 13px; color: var(--text-dim); }
+.tdl-how summary { padding: 6px 0; font-weight: 700; cursor: pointer; }
+.tdl-how p { margin: 6px 0; line-height: 1.5; }

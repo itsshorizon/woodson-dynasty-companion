@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "version": "1.42.0",
+   "title": "🏈 Touchdown Luck",
+   "date": "2026-12-13T21:11:21-05:00",
+   "notes": [
+    "🏈 Vault > Records: see how many TDs you've scored, how many were scored on you, the league average, and who's been lucky. Includes a week-by-week log.",
+    "💣 Nukes, QBs and Bench tabs: take away the 3-TD games, see which teams their QBs carried, and find out who keeps leaving TDs on the bench.",
+    "⚖️ What If: League Median shows the standings if everyone also played the week's middle score. It's just for fun and changes nothing in ESPN."
+   ]
+  },
+  {
    "version": "1.41.0",
    "title": "🎯 Paths to Every Seed",
    "date": "2026-12-09T10:50:35-05:00",

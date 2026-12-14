@@ -1,9 +1,9 @@
 {
-  "version": "1.41.0",
-  "title": "🎯 Paths to Every Seed",
+  "version": "1.42.0",
+  "title": "🏈 Touchdown Luck",
   "notes": [
-    "🎯 Clinch Scenarios > Seeds: tap any box in the table to see exactly what has to happen for that team to land that seed, like \"Win + Flaming Dragon loss\". Tap Out to see how a team misses the playoffs.",
-    "🔢 Use the seed buttons under the table to flip between seeds for the same team. Your team and its most likely seed show first.",
-    "🧹 Points-tiebreak conditions a team is almost sure to meet (big leads) are folded into one short line, on the Clinch tab too."
+    "🏈 Vault > Records: see how many TDs you've scored, how many were scored on you, the league average, and who's been lucky. Includes a week-by-week log.",
+    "💣 Nukes, QBs and Bench tabs: take away the 3-TD games, see which teams their QBs carried, and find out who keeps leaving TDs on the bench.",
+    "⚖️ What If: League Median shows the standings if everyone also played the week's middle score. It's just for fun and changes nothing in ESPN."
   ]
 }

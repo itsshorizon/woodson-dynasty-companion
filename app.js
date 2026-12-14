@@ -3641,6 +3641,8 @@ function renderVaultSubview() {
   // Make sure the visible section and active button match state (covers restored/legacy ids).
   VAULT_SUBS.forEach((s) => { const el = $(`#vault-${s}`); if (el) el.hidden = (s !== state.vaultSubview); });
   $$('#vault-subnav .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.sub === state.vaultSubview));
+  // This season's cards don't need history.json, so they don't wait for it.
+  if (state.vaultSubview === 'records' && typeof renderTdLuck === 'function') renderTdLuck();
   ensureHistoryLoaded().then(() => {
     const sub = state.vaultSubview;
     if (sub === 'records') {
@@ -7578,7 +7580,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.41.0';
+const BUILD_ID = '1.42.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

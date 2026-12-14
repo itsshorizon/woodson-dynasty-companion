@@ -40,6 +40,11 @@ jobs:
       - name: Build values
         run: node pipeline/build-values.js
 
+      # Touchdown log for the Vault (needs the fresh advanced.json). Never blocks trade values.
+      - name: Build TD log
+        run: node pipeline/build-td-log.js
+        continue-on-error: true
+
       # Copies team logos into data/logos/ so the app doesn't depend on
       # third-party image hosts. A failure here never blocks trade values.
       - name: Cache team logos
