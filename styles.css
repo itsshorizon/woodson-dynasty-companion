@@ -1500,6 +1500,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
       "mine  mine"
       "story story"
       "clinch clinch"
+      "wrapped wrapped"
       "week  week"
       "board luck";
     gap: 20px;

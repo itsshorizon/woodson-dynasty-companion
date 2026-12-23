@@ -1,9 +1,9 @@
 {
-  "version": "1.42.0",
-  "title": "🏈 Touchdown Luck",
+  "version": "1.43.0",
+  "title": "🎬 Season Wrapped",
   "notes": [
-    "🏈 Vault > Records: see how many TDs you've scored, how many were scored on you, the league average, and who's been lucky. Includes a week-by-week log.",
-    "💣 Nukes, QBs and Bench tabs: take away the 3-TD games, see which teams their QBs carried, and find out who keeps leaving TDs on the bench.",
-    "⚖️ What If: League Median shows the standings if everyone also played the week's middle score. It's just for fun and changes nothing in ESPN."
+    "🎬 Season Wrapped is on Standings, right under the Playoff Bracket. Tap through your MVP, dead weight, nemesis, closest games, draft grade, dynasty outlook and the league yearbook.",
+    "📖 The Story of Your Season: watch your place in the standings week by week, split into chapters, with the turning point marked.",
+    "📰 Newsletters now read like one running story. Each issue picks up last week's threads, checks its old prediction and sets up what's next."
   ]
 }
