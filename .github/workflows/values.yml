@@ -45,6 +45,12 @@ jobs:
         run: node pipeline/build-td-log.js
         continue-on-error: true
 
+      # Saves this season's games, lineups and moves for the Vault, before ESPN
+      # closes them. Never blocks trade values.
+      - name: Save the season
+        run: node pipeline/build-season.js
+        continue-on-error: true
+
       # Copies team logos into data/logos/ so the app doesn't depend on
       # third-party image hosts. A failure here never blocks trade values.
       - name: Cache team logos
