@@ -12,7 +12,7 @@
  * =========================================================== */
 
 const RS = {
-  sub: 'brief',
+  sub: 'outlook',
   model: null,     // last buildResearchModel() result
   modelKey: '',    // what it was built from; rebuilt when this changes
 };
@@ -25,27 +25,16 @@ const RS_SIMS = 2000;
 
 function rsInit() {
   try { RS.sub = localStorage.getItem(RS_SUB_KEY) || RS.sub; } catch (e) { /* storage blocked */ }
-  if (!$(`#research-subnav [data-rs="${RS.sub}"]`)) RS.sub = 'brief';
-  const nav = $('#research-subnav');
-  if (nav && !nav.dataset.wired) {
-    nav.dataset.wired = '1';
-    nav.onclick = (e) => {
-      const btn = e.target.closest('[data-rs]');
-      if (!btn) return;
-      RS.sub = btn.dataset.rs;
-      try { localStorage.setItem(RS_SUB_KEY, RS.sub); } catch (err) { /* storage blocked */ }
-      rsShow();
-    };
-  }
+  if (!$(`#view-myteam .research-pane[data-pane="${RS.sub}"]`)) RS.sub = 'outlook';
   rsWireAsk();
   rsShow();
 }
 
+// Open one pane from anywhere (section bar, Home). Panes sit under different tabs: see SECTIONS in app.js.
 function rsGo(sub) {
   RS.sub = sub;
   try { localStorage.setItem(RS_SUB_KEY, sub); } catch (err) { /* storage blocked */ }
-  rsShow();
-  window.scrollTo({ top: 0 });
+  if (document.body.dataset.theme === 'myteam') { rsShow(); window.scrollTo({ top: 0 }); } else setView('myteam');
 }
 
 /* ----------------------- Edge -----------------------
@@ -67,7 +56,7 @@ function rsRenderEdge() {
   const el = $('#research-edge');
   if (!el) return;
   const team = myTeam();
-  if (!team) { el.innerHTML = empty('Pick your team on the Briefing tab first.'); return; }
+  if (!team) { el.innerHTML = empty('Pick your team in Settings first.'); return; }
   if (!RS_EDGE.length) { el.innerHTML = empty('Nothing here yet.'); return; }
   let pick = null;
   try { pick = localStorage.getItem(RS_EDGE_KEY); } catch (e) { /* storage blocked */ }
@@ -96,8 +85,9 @@ function rsRenderEdge() {
 }
 
 /* ----------------------- Briefing -----------------------
- * The landing pane: one screen that says where my team stands this week and
- * what to look at next. Every card opens the pane with the full story.
+ * The bottom half of Home: where my team stands this week and what to look at
+ * next. Offers and the current score sit above it, so they aren't repeated here.
+ * Every line opens the pane with the full story.
  */
 
 // Playoff + title odds by week, kept on this device so the Briefing can say
@@ -153,20 +143,6 @@ function rsBriefHTML(team) {
 
   /* ---- This week ---- */
   const week = [];
-  const { incoming } = tradesForMe();
-  if (incoming.length) {
-    const from = teamByName(incoming[0].teamProposing) || teamById(Number(incoming[0].teamAId));
-    week.push(rsBriefRow('trades', from ? teamLogoHTML(from, 40) : rsBriefIcon('📬'), 'Waiting on you',
-      `${incoming.length} trade offer${incoming.length > 1 ? 's' : ''} to answer`, escapeHtml(incoming.map((t) => `from ${t.teamProposing}`).join(', '))));
-  }
-  const next = m.remaining.find((g) => g.home === team.id || g.away === team.id);
-  if (next) {
-    const opp = teamById(next.home === team.id ? next.away : next.home);
-    const win = normCdf((m.mean[team.id] - m.mean[opp.id]) / (ResearchEngine.WEEKLY_SD * Math.SQRT2));
-    const last3 = rsAvg((m.results[opp.id] || []).slice(-3).map((g) => g.pts));
-    week.push(rsBriefRow('outlook', teamLogoHTML(opp, 40), `Week ${next.week}`, `vs ${escapeHtml(opp.name.trim())}`,
-      `<b class="${win >= 0.6 ? 'tv-up' : win < 0.4 ? 'tv-down' : ''}">${rsPct(win)}</b> chance to win · they are ${recordOf(opp)}${last3 != null ? `, ${last3.toFixed(0)} a week lately` : ''}`));
-  }
   // Players I can't start right now, most valuable first
   skill.filter((p) => !rsAvailable(p)).sort((a, b) => (tcPlayer(b.id)?.dv || 0) - (tcPlayer(a.id)?.dv || 0)).slice(0, 2)
     .forEach((p) => week.push(rsBriefPlayer(p, p.slot === 'IR' ? 'On IR' : 'Out', `${p.pos} · ${ppgFor(p).toFixed(1)} a game when healthy`)));
@@ -244,7 +220,6 @@ function rsRenderBrief() {
   } else {
     el.innerHTML = loading('Building your briefing...');
     Promise.all([typeof tcLoad === 'function' ? tcLoad() : null, rsLoadAdvanced(), rsLoadNews()]).then(() => {
-      if (RS.sub !== 'brief') return;
       if (TC.ctx && RS.adv && RS.news) rsRenderBrief();
       else el.innerHTML = empty('Trade values unavailable right now. Check your connection and reopen the tab.');
     });
@@ -261,10 +236,8 @@ function rsRenderBrief() {
 }
 
 function rsShow() {
-  $$('#research-subnav [data-rs]').forEach((b) => b.classList.toggle('active', b.dataset.rs === RS.sub));
   $$('#view-myteam .research-pane').forEach((p) => { p.hidden = p.dataset.pane !== RS.sub; });
   track('screen', `research-${RS.sub}`);
-  if (RS.sub === 'brief') rsRenderBrief();
   if (RS.sub === 'edge') rsRenderEdge();
   if (RS.sub === 'outlook') rsRenderOutlook();
   if (RS.sub === 'moves') rsRenderMoves();
@@ -274,6 +247,7 @@ function rsShow() {
   if (RS.sub === 'news') rsRenderNews();
   const bar = $('#research-askbar');
   if (bar) bar.hidden = !RS_ASK_STARTERS[RS.sub];
+  renderNav();
 }
 
 /* ----------------------- Model ----------------------- */
@@ -648,7 +622,7 @@ function rsRenderOutlook() {
   const el = $('#research-outlook');
   if (!el) return;
   const team = myTeam();
-  if (!team) { el.innerHTML = empty('Pick your team on the Briefing tab first.'); return; }
+  if (!team) { el.innerHTML = empty('Pick your team in Settings first.'); return; }
   if (typeof ResearchEngine === 'undefined' || !state.teams.length) { el.innerHTML = empty('League data still loading.'); return; }
   // Injury history lives in player-details.json; draw now, redraw when it lands.
   if (!TC.details && typeof tcLoadDetails === 'function') tcLoadDetails().then(() => { if (RS.sub === 'outlook') rsRenderOutlook(); });
@@ -787,7 +761,7 @@ function rsRenderMoves() {
   const el = $('#research-moves');
   if (!el) return;
   const team = myTeam();
-  if (!team) { el.innerHTML = empty('Pick your team on the Briefing tab first.'); return; }
+  if (!team) { el.innerHTML = empty('Pick your team in Settings first.'); return; }
   el.innerHTML = loading('Reading your roster and asking around the league...');
   Promise.all([
     typeof tcLoad === 'function' ? tcLoad() : null,
@@ -889,7 +863,7 @@ function rsRenderNews() {
   const el = $('#research-news');
   if (!el) return;
   const team = myTeam();
-  if (!team) { el.innerHTML = empty('Pick your team on the Briefing tab first.'); return; }
+  if (!team) { el.innerHTML = empty('Pick your team in Settings first.'); return; }
   el.innerHTML = loading('Loading news...');
   rsLoadNews().then((news) => {
     if (RS.sub !== 'news') return;
@@ -1228,7 +1202,7 @@ function rsWireAsk() {
 }
 
 function rsOpenAsk() {
-  if (!myTeam()) { toast('Pick your team on the Briefing tab first.'); return; }
+  if (!myTeam()) { toast('Pick your team in Settings first.'); return; }
   RS.askFrom = RS.sub;
   const list = RS_ASK_STARTERS[RS.askFrom] || [];
   $('#rs-ask-starters').innerHTML = list.map((q, i) => `<button type="button" class="tv-filter" data-starter="${i}">${escapeHtml(q)}</button>`).join('');
@@ -1298,7 +1272,7 @@ function rsRenderMarket() {
   const el = $('#research-market');
   if (!el) return;
   const team = myTeam();
-  if (!team) { el.innerHTML = empty('Pick your team on the Briefing tab first.'); return; }
+  if (!team) { el.innerHTML = empty('Pick your team in Settings first.'); return; }
   el.innerHTML = loading('Scanning every roster...');
   Promise.all([tcLoad(), tcLoadDetails(), rsLoadAdvanced()]).then(() => {
     if (RS.sub !== 'market') return;

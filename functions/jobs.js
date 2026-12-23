@@ -58,7 +58,7 @@ async function runLive(db, ctx, games) {
     };
     await deliver(db, ctx, {
       ...item, line: items.map((i) => i.line).join('\n'), group: teamName(m, team),
-      tag: `live-${week}`, url: './?view=standings',
+      tag: `live-${week}`, url: './?view=matchup',
     }, { teams: [Number(team)] });
   }
 
@@ -73,7 +73,7 @@ async function runLive(db, ctx, games) {
         await deliver(db, ctx, {
           cats: ['close'], title: '😬 Nail-biter',
           body: `${ahead ? 'Up' : 'Down'} ${fmt(Math.abs(me.score - opp.score))} on ${teamName(m, opp.teamId)}, ${fmt(me.score)}–${fmt(opp.score)}, with the last games underway.`,
-          tag: `close-${mu.key}`, url: './?view=standings',
+          tag: `close-${mu.key}`, url: './?view=matchup',
         }, { teams: [me.teamId] });
       }
     }
@@ -86,7 +86,7 @@ async function runLive(db, ctx, games) {
           cats: ['final'],
           title: tie ? '🤝 Final: a tie' : won ? '🏆 Final: you won!' : '📉 Final: tough loss',
           body: `${teamName(m, me.teamId)} ${fmt(me.score)}, ${teamName(m, opp.teamId)} ${fmt(opp.score)}. Every starter is done.`,
-          tag: `final-${mu.key}`, url: './?view=standings',
+          tag: `final-${mu.key}`, url: './?view=matchup',
         }, { teams: [me.teamId] });
       }
     }
@@ -166,7 +166,7 @@ async function checkInjuries(db, ctx, m, box) {
       await deliver(db, ctx, {
         cats: ['injury'], title: '🩹 Injury update',
         body: [lines.join('\n'), fresh].filter(Boolean).join('\n'),
-        tag: 'injury', url: './?view=myteam',
+        tag: 'injury', url: './?view=home',
       }, { teams: [Number(team)] });
     }
   }
@@ -223,8 +223,8 @@ async function weeklyDigest(db, ctx, m, box) {
     if (!lines.length) continue;
     sent += await deliver(db, ctx, {
       cats: ['digest'], title: '📊 Your weekly Front Office',
-      body: `${lines.join('\n')}\nTap for the full picture in Research.`,
-      tag: 'digest', url: './?view=myteam',
+      body: `${lines.join('\n')}\nTap for the full picture.`,
+      tag: 'digest', url: './?view=home',
     }, { teams: [Number(team)] });
   }
   return sent;
@@ -356,7 +356,7 @@ async function onEvent(db, ctx, ev) {
   if (ev.type === 'newsletter') {
     return deliver(db, ctx, {
       cats: ['newsletter'], title: '📰 The newsletter is out', body: String(ev.x || 'A new league recap just dropped.').slice(0, 140),
-      tag: 'newsletter', url: './?view=standings',
+      tag: 'newsletter', url: './?view=home',
     }, { except: ev.from });
   }
   return 0;

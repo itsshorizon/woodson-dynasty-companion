@@ -1,7 +1,7 @@
 /* ===========================================================
  * Simple layout (Beta 1.35)
  * For readers who want the basics: bigger text, bigger buttons,
- * three tabs (Standings, Rosters, Trades), a step-by-step trade flow.
+ * the same five tabs with less inside them, a step-by-step trade flow.
  * Every rule is scoped under html[data-density="simple"], so Classic
  * and Compact are untouched. Trade-flow markup comes from simple.js.
  * To remove: delete this file, simple.js, and their tags in index.html.
@@ -25,15 +25,11 @@
 
 /* ---------- Header ---------- */
 [data-density="simple"] .app-header h1 { font-size: 20px; }
-/* The week pill crowds the tab title; Standings already shows the matchup. */
+/* The week pill crowds the tab title; Home already shows the matchup. */
 [data-density="simple"] .header-meta { display: none; }
 [data-density="simple"] .theme-toggle { width: 40px; height: 40px; }
 
-/* ---------- Bottom nav: three big tabs ---------- */
-[data-density="simple"] .bottom-nav { grid-template-columns: repeat(3, 1fr); }
-[data-density="simple"] .nav-btn[data-view="activity"],
-[data-density="simple"] .nav-btn[data-view="myteam"],
-[data-density="simple"] .nav-btn[data-view="vault"] { display: none; }
+/* ---------- Bottom nav: bigger ---------- */
 [data-density="simple"] .nav-btn { gap: 6px; }
 [data-density="simple"] .nav-btn svg { width: 26px; height: 26px; }
 [data-density="simple"] .nav-btn span { font-size: 13px; letter-spacing: 0.02em; }
@@ -65,7 +61,6 @@
 }
 
 /* ---------- Rosters ---------- */
-[data-density="simple"] #roster-mode { display: none; }
 [data-density="simple"] .tv-row-val-line,
 [data-density="simple"] .tv-val,
 [data-density="simple"] .tv-team-total { display: none !important; }
@@ -337,7 +332,13 @@
 [data-density="simple"] .ds-opt-title { font-size: 19px; }
 [data-density="simple"] .ds-opt-sub { font-size: 15px; }
 
-/* Beta 1.37: Simple runs its own trade flow, so the sub-tabs and their panes step aside. */
-[data-density="simple"] #trade-subnav,
+/* Beta 1.37: Simple runs its own trade flow, so the panes step aside. */
 [data-density="simple"] #trade-interest { display: none !important; }
 [data-density="simple"] .trade-pane[hidden] { display: block !important; }
+
+/* ---------- Section bar + Home (1.48) ---------- */
+[data-density="simple"] .home-brief { display: none; }
+[data-density="simple"] .sec-btn { min-height: 48px; padding: 0 18px; font-size: 16px; }
+[data-density="simple"] .hs-name { font-size: 18px; }
+[data-density="simple"] .hs-pts { font-size: 28px; }
+[data-density="simple"] .hs-top, [data-density="simple"] .hs-proj, [data-density="simple"] .hs-key { font-size: 16px; }

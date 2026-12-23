@@ -16,13 +16,13 @@
   <!-- ?v= must match version.json on every release. A new page then can't pick
        up last release's CSS/JS from the browser's HTTP cache (GitHub Pages
        caches files ~10 min), which used to mix old and new code. -->
-  <link rel="stylesheet" href="styles.css?v=1.47.0" />
-  <link rel="stylesheet" href="compact.css?v=1.47.0" />
-  <link rel="stylesheet" href="simple.css?v=1.47.0" />
-  <link rel="stylesheet" href="edge.css?v=1.47.0" />
-  <link rel="stylesheet" href="wrapped.css?v=1.47.0" />
+  <link rel="stylesheet" href="styles.css?v=1.48.0" />
+  <link rel="stylesheet" href="compact.css?v=1.48.0" />
+  <link rel="stylesheet" href="simple.css?v=1.48.0" />
+  <link rel="stylesheet" href="edge.css?v=1.48.0" />
+  <link rel="stylesheet" href="wrapped.css?v=1.48.0" />
   <!-- Chart.js 4.4.1, served from this repo so charts work offline and inside a native app shell. -->
-  <script src="vendor/chart.umd.js?v=1.47.0"></script>
+  <script src="vendor/chart.umd.js?v=1.48.0"></script>
 </head>
 <body>
   <!-- Top ambient light bar — color pulses to active tab accent -->
@@ -45,17 +45,20 @@
   </header>
 
   <main id="app">
-    <!-- Standings View -->
-    <section class="view active" id="view-standings">
-      <!-- Standings layout: story, this week, then leaderboard + luck.
-           Every section has a fixed slot (see .standings-layout in styles.css),
-           so late-arriving data never pushes other sections around. -->
-      <div class="standings-layout">
-        <!-- Your own matchup, pinned first (filled by renderScores) -->
-        <section class="st-mine" id="my-matchup-wrap" aria-label="Your matchup" hidden>
-          <h3 class="split-h">Your Matchup</h3>
-          <div id="my-matchup"></div>
-        </section>
+    <!-- Section bar: the parts of the open tab (app.js SECTIONS). Hidden on Home and Matchup. -->
+    <nav class="section-bar" id="section-bar" aria-label="Sections" hidden></nav>
+
+    <!-- Home View: what needs you, your score, the story, then the briefing -->
+    <section class="view active" id="view-home">
+      <div class="home-layout">
+        <!-- Offers to answer, lineup problems. Empty when nothing needs you (app.js renderTodos) -->
+        <section id="home-todos" aria-label="Needs you" hidden></section>
+
+        <!-- Your score at a glance; opens Matchup (app.js renderHomeScore) -->
+        <button type="button" class="home-score" id="home-score" hidden></button>
+
+        <!-- Season Wrapped: shows once the regular season is over (wrapped.js) -->
+        <button type="button" class="wrapped-card" id="wrapped-card" hidden></button>
 
         <!-- Quick poll: three questions, shown until answered (usage.js, league.js) -->
         <section class="card poll-card" id="poll-card" aria-label="Quick poll" hidden></section>
@@ -63,19 +66,39 @@
         <!-- League Front Page (latest newsletter, populated from Stein /newsletter) -->
         <div class="front-page loading" id="front-page"><div class="skeleton skel-headline"></div></div>
 
-        <!-- Clinch Scenarios: who clinches what, seed odds, brackets (app.js renderClinchScenarios) -->
-        <details class="card tb-bar cs-card" id="clinch-card" hidden>
-          <summary class="tb-summary"><span class="tb-title" id="clinch-title">Clinch Scenarios</span><span class="cs-sum-sub" id="clinch-sub"></span><span class="tb-chev" aria-hidden="true">▸</span></summary>
-          <div class="cs-body" id="clinch-content"></div>
-        </details>
+        <!-- Your week in one screen (research.js rsRenderBrief). Not in Simple. -->
+        <section class="home-brief" aria-label="Your briefing"><div id="research-brief"></div></section>
+      </div>
 
-        <!-- Season Wrapped: shows once the regular season is over (wrapped.js) -->
-        <button type="button" class="wrapped-card" id="wrapped-card" hidden></button>
+      <!-- Simple layout only: an easy way back to the full app (opens the Display sheet) -->
+      <button type="button" class="simple-switch" id="simple-switch">Switch to the full app</button>
+
+      <!-- Press Room opener: hidden, clicked from Settings → Commissioner (app.js) -->
+      <button class="press-room-trigger" id="press-room-trigger" aria-label="Commissioner Press Room" hidden>📰</button>
+    </section>
+
+    <!-- Matchup View: your game, then everyone else's (app.js renderScores) -->
+    <section class="view" id="view-matchup">
+        <!-- Your own matchup, pinned first (filled by renderScores) -->
+        <section class="st-mine" id="my-matchup-wrap" aria-label="Your matchup" hidden>
+          <h3 class="split-h">Your Matchup</h3>
+          <div id="my-matchup"></div>
+        </section>
 
         <section class="st-week" aria-label="This week's matchups">
           <h3 class="split-h">This Week</h3>
           <div id="scores-content"></div>
         </section>
+    </section>
+
+    <!-- Standings View -->
+    <section class="view" id="view-standings">
+      <div class="standings-layout">
+        <!-- Clinch Scenarios: who clinches what, seed odds, brackets (app.js renderClinchScenarios) -->
+        <details class="card tb-bar cs-card" id="clinch-card" hidden>
+          <summary class="tb-summary"><span class="tb-title" id="clinch-title">Clinch Scenarios</span><span class="cs-sum-sub" id="clinch-sub"></span><span class="tb-chev" aria-hidden="true">▸</span></summary>
+          <div class="cs-body" id="clinch-content"></div>
+        </details>
 
         <section class="st-board" aria-label="Leaderboard">
           <h3 class="split-h">Leaderboard</h3>
@@ -90,11 +113,6 @@
         </div>
       </div>
 
-      <!-- Simple layout only: an easy way back to the full app (opens the Display sheet) -->
-      <button type="button" class="simple-switch" id="simple-switch">Switch to the full app</button>
-
-      <!-- Press Room opener: hidden, clicked from Settings → Commissioner (app.js) -->
-      <button class="press-room-trigger" id="press-room-trigger" aria-label="Commissioner Press Room" hidden>📰</button>
     </section>
 
     <!-- Activity View: league feed, chat and reactions (social.js) -->
@@ -112,10 +130,6 @@
 
     <!-- Rosters View -->
     <section class="view" id="view-rosters">
-      <div class="segmented" id="roster-mode">
-        <button class="seg-btn active" data-mode="teams" type="button">Rosters</button>
-        <button class="seg-btn" data-mode="waivers" type="button">Waivers</button>
-      </div>
       <div id="roster-teams-pane">
         <input type="text" id="roster-player-search" class="search-input" placeholder="🔍 Search any player or manager..." autocomplete="off" />
         <div class="team-pills" id="roster-team-pills"></div>
@@ -136,14 +150,6 @@
 
       <!-- Simple layout: offers + step-by-step trade flow (simple.js). Empty in Classic/Compact. -->
       <div id="simple-trades"></div>
-
-      <!-- Sub-tabs (app.js tradeTab). Simple layout hides these and shows its own flow above. -->
-      <div class="segmented trade-subnav" id="trade-subnav">
-        <button data-ts="offers" class="seg-btn active" type="button">Offers<span class="seg-count" id="trade-offers-count" hidden></span></button>
-        <button data-ts="find" class="seg-btn" type="button">Find</button>
-        <button data-ts="build" class="seg-btn" type="button">Build</button>
-        <button data-ts="feed" class="seg-btn" type="button">Feed</button>
-      </div>
 
       <div class="trade-pane" data-pane="offers">
       <div class="card" id="pending-trades-card">
@@ -247,18 +253,7 @@
 
     <!-- Research View (was My Team; research.js) -->
     <section class="view" id="view-myteam">
-      <div class="segmented research-subnav" id="research-subnav">
-        <button data-rs="brief" class="seg-btn active" type="button">Briefing</button>
-        <button data-rs="outlook" class="seg-btn" type="button">Outlook</button>
-        <button data-rs="moves" class="seg-btn" type="button">Plan</button>
-        <button data-rs="market" class="seg-btn" type="button">Market</button>
-        <button data-rs="edge" class="seg-btn" type="button">Edge</button>
-        <button data-rs="watch" class="seg-btn" type="button">Watch</button>
-        <button data-rs="league" class="seg-btn" type="button">League</button>
-        <button data-rs="news" class="seg-btn" type="button">News</button>
-      </div>
-      <div class="research-pane" data-pane="brief"><div id="research-brief"></div></div>
-      <div class="research-pane" data-pane="outlook" hidden><div id="research-outlook"></div></div>
+      <div class="research-pane" data-pane="outlook"><div id="research-outlook"></div></div>
       <div class="research-pane" data-pane="moves" hidden><div id="research-moves"></div></div>
       <div class="research-pane" data-pane="market" hidden><div id="research-market"></div></div>
       <div class="research-pane" data-pane="edge" hidden><div id="research-edge"></div></div>
@@ -492,30 +487,26 @@
     </section>
   </main>
 
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="standings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2 4 4 8-8 4 4"/></svg>
-      <span>Standings</span>
+  <nav class="bottom-nav" aria-label="Main">
+    <button class="nav-btn active" data-tab="home" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      <span>Home</span>
     </button>
-    <button class="nav-btn" data-view="activity">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
-      <span>Activity</span>
+    <button class="nav-btn" data-tab="matchup" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12l2-2 4 4 8-8 4 4"/></svg>
+      <span>Matchup</span>
     </button>
-    <button class="nav-btn" data-view="rosters">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
-      <span>Rosters</span>
+    <button class="nav-btn" data-tab="team" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+      <span>My Team</span>
     </button>
-    <button class="nav-btn" data-view="myteam">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
-      <span>Research</span>
-    </button>
-    <button class="nav-btn" data-view="trades">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>
+    <button class="nav-btn" data-tab="trades" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>
       <span>Trades</span>
     </button>
-    <button class="nav-btn" data-view="vault">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l9-3 9 3v6c0 5-4 9-9 10-5-1-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
-      <span>Vault</span>
+    <button class="nav-btn" data-tab="league" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8"/></svg>
+      <span>League</span>
     </button>
   </nav>
 
@@ -707,31 +698,31 @@
   <div class="toast" id="toast"></div>
 
   <!-- This league's own settings; everything after it can read LEAGUE -->
-  <script src="league.js?v=1.47.0"></script>
-  <script src="usage-engine.js?v=1.47.0"></script>
-  <script src="usage.js?v=1.47.0"></script>
-  <script src="vault-engine.js?v=1.47.0"></script>
-  <script src="select.js?v=1.47.0"></script>
-  <script src="playoff-engine.js?v=1.47.0"></script>
-  <script src="td-engine.js?v=1.47.0"></script>
-  <script src="story-engine.js?v=1.47.0"></script>
-  <script src="update-check.js?v=1.47.0"></script>
-  <script src="app.js?v=1.47.0"></script>
-  <script src="td-luck.js?v=1.47.0"></script>
-  <script src="trade-engine.js?v=1.47.0"></script>
-  <script src="trade-calc.js?v=1.47.0"></script>
-  <script src="research-engine.js?v=1.47.0"></script>
-  <script src="research.js?v=1.47.0"></script>
+  <script src="league.js?v=1.48.0"></script>
+  <script src="usage-engine.js?v=1.48.0"></script>
+  <script src="usage.js?v=1.48.0"></script>
+  <script src="vault-engine.js?v=1.48.0"></script>
+  <script src="select.js?v=1.48.0"></script>
+  <script src="playoff-engine.js?v=1.48.0"></script>
+  <script src="td-engine.js?v=1.48.0"></script>
+  <script src="story-engine.js?v=1.48.0"></script>
+  <script src="update-check.js?v=1.48.0"></script>
+  <script src="app.js?v=1.48.0"></script>
+  <script src="td-luck.js?v=1.48.0"></script>
+  <script src="trade-engine.js?v=1.48.0"></script>
+  <script src="trade-calc.js?v=1.48.0"></script>
+  <script src="research-engine.js?v=1.48.0"></script>
+  <script src="research.js?v=1.48.0"></script>
   <!-- Research > Edge modules: each file registers itself with rsEdgeRegister (research.js) -->
-  <script src="edge-gap.js?v=1.47.0"></script>
-  <script src="edge-risers.js?v=1.47.0"></script>
-  <script src="edge-leverage.js?v=1.47.0"></script>
-  <script src="activity-engine.js?v=1.47.0"></script>
-  <script src="social.js?v=1.47.0"></script>
-  <script src="push-engine.js?v=1.47.0"></script>
-  <script src="push.js?v=1.47.0"></script>
-  <script src="simple.js?v=1.47.0"></script>
-  <script src="wrapped-engine.js?v=1.47.0"></script>
-  <script src="wrapped.js?v=1.47.0"></script>
+  <script src="edge-gap.js?v=1.48.0"></script>
+  <script src="edge-risers.js?v=1.48.0"></script>
+  <script src="edge-leverage.js?v=1.48.0"></script>
+  <script src="activity-engine.js?v=1.48.0"></script>
+  <script src="social.js?v=1.48.0"></script>
+  <script src="push-engine.js?v=1.48.0"></script>
+  <script src="push.js?v=1.48.0"></script>
+  <script src="simple.js?v=1.48.0"></script>
+  <script src="wrapped-engine.js?v=1.48.0"></script>
+  <script src="wrapped.js?v=1.48.0"></script>
 </body>
 </html>

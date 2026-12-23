@@ -1,6 +1,19 @@
 {
  "entries": [
   {
+   "version": "1.48.0",
+   "title": "🏠 A New Home",
+   "date": "2026-12-23T13:58:55-05:00",
+   "notes": [
+    "🏠 The app opens on Home: anything that needs you, your score, the newsletter and your weekly briefing.",
+    "🧭 Five tabs instead of six: Home, Matchup, My Team, Trades and League. Tap a section at the top to move around inside a tab.",
+    "🏈 Waivers, Outlook, Plan, Watch and News are under My Team. Market and Edge are under Trades. Standings, Activity and the Vault are under League.",
+    "👓 Simple layout gets the same five tabs, with Activity and the Vault included.",
+    "📦 Nothing was removed. It all just has a better spot.",
+    "📊 The app counts which screens get used, by team, never what you write. You can turn that off in Settings."
+   ]
+  },
+  {
    "version": "1.47.0",
    "title": "🔧 Fix It on ESPN",
    "date": "2026-12-23T13:53:35-05:00",

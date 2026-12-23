@@ -93,7 +93,7 @@
   100% { opacity: 0.85; transform: scaleY(1);  filter: brightness(1) saturate(1); }
 }
 
-/* ---------- Per-Tab Theme accents (data-theme on body) ----------
+/* ---------- Per-Tab Theme accents (data-tab on body, set by renderNav) ----------
  * --tab-accent  : hex of the active tab's signature color
  * --tab-accent-rgb : same value as r,g,b triplet (for rgba() with custom alpha)
  * --tab-glow    : soft halo for shadows / drop-shadows
@@ -106,38 +106,31 @@ body {
   --tab-bloom: rgba(168,255,61,0.42);
   --tab-fg: #0a1410;
 }
-body[data-theme="standings"] {
+body[data-tab="home"] {
   --tab-accent: #4cc9f0; --tab-accent-rgb: 76, 201, 240;
   --tab-glow: rgba(76,201,240,0.22);
   --tab-bloom: rgba(76,201,240,0.48);
   --tab-fg: #062533;
 }
-body[data-theme="rosters"] {
-  /* V2.5: silver → vibrant neon pink-purple */
-  --tab-accent: #d946ef; --tab-accent-rgb: 217, 70, 239;
-  --tab-glow: rgba(217,70,239,0.28);
-  --tab-bloom: rgba(217,70,239,0.55);
-  --tab-fg: #210032;
-}
-body[data-theme="trades"] {
+body[data-tab="trades"] {
   --tab-accent: #ff6b35; --tab-accent-rgb: 255, 107, 53;
   --tab-glow: rgba(255,107,53,0.25);
   --tab-bloom: rgba(255,107,53,0.52);
   --tab-fg: #2a0d00;
 }
-body[data-theme="myteam"] {
+body[data-tab="team"] {
   --tab-accent: #2ecc71; --tab-accent-rgb: 46, 204, 113;
   --tab-glow: rgba(46,204,113,0.22);
   --tab-bloom: rgba(46,204,113,0.48);
   --tab-fg: #062014;
 }
-body[data-theme="activity"] {
+body[data-tab="matchup"] {
   --tab-accent: #ff4d9d; --tab-accent-rgb: 255, 77, 157;
   --tab-glow: rgba(255,77,157,0.22);
   --tab-bloom: rgba(255,77,157,0.48);
   --tab-fg: #2a0016;
 }
-body[data-theme="vault"] {
+body[data-tab="league"] {
   --tab-accent: #f1c40f; --tab-accent-rgb: 241, 196, 15;
   --tab-glow: rgba(241,196,15,0.24);
   --tab-bloom: rgba(241,196,15,0.52);
@@ -1392,7 +1385,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
   -webkit-backdrop-filter: blur(20px) saturate(140%);
   border-top: 2px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   z-index: 100;
 }
 .bottom-nav::before {
@@ -1470,14 +1463,12 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 .toast.success { border-color: var(--green); color: var(--green); }
 .toast.error { border-color: var(--red); color: var(--red); }
 
-/* ---------- Standings layout ----------
- * Story, This Week, Leaderboard, Luck. Each section owns a fixed slot, so
- * data arriving late (story, scores, chart) never moves the other sections.
- *   phone:    one column in that order
- *   desktop:  story and This Week full width; Leaderboard beside Luck
+/* ---------- Home and Standings layouts ----------
+ * One column on phones. On desktop, Home pairs the score with Wrapped, and
+ * Standings pairs the leaderboard with the luck chart.
  */
-.standings-layout { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
-.standings-layout > * { min-width: 0; margin-bottom: 0; }
+.standings-layout, .home-layout { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.standings-layout > *, .home-layout > * { min-width: 0; margin-bottom: 0; }
 .skel-headline { height: 28px; width: 72%; }
 .skel-match { height: 104px; }
 @media (min-width: 760px) {
@@ -1493,28 +1484,18 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
   #scores-content > :not(.matchup) { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
-  .standings-layout {
+  .standings-layout, .home-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "mine  mine"
-      "poll  poll"
-      "story story"
-      "clinch clinch"
-      "wrapped wrapped"
-      "week  week"
-      "board luck";
     gap: 20px;
     align-items: start;
   }
-  .standings-layout > .front-page { grid-area: story; }
-  .standings-layout > .cs-card { grid-area: clinch; }
-  .st-mine { grid-area: mine; }
-  .st-week { grid-area: week; }
-  .st-board { grid-area: board; }
+  .standings-layout > .cs-card, .home-layout > * { grid-column: 1 / -1; }
+  .home-layout > .home-score, .home-layout > .wrapped-card { grid-column: auto; align-self: stretch; }
+  .home-layout:has(> .wrapped-card[hidden]) > .home-score, .home-layout:has(> .home-score[hidden]) > .wrapped-card { grid-column: 1 / -1; }
   /* Stays in view beside the (longer) leaderboard while scrolling. */
   /* Higher specificity than .card's own position: relative. */
-  .standings-layout > .st-luck { grid-area: luck; position: sticky; top: 92px; }
+  .standings-layout > .st-luck { position: sticky; top: 92px; }
 }
 .split-h {
   font-size: 11px;
@@ -2632,7 +2613,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
   font-weight: 900;
   line-height: 1.15;
   margin: 0 0 10px;
-  color: var(--white);
+  color: var(--text);
   letter-spacing: -0.01em;
 }
 .front-page .fp-story {
@@ -5032,7 +5013,6 @@ html.mfs-open .modal-overlay { z-index: 450; }
 .week-nav button:not(:disabled):hover { border-color: var(--green); color: var(--green); }
 
 /* ---------- Waivers (Rosters tab, Beta 1.26) ---------- */
-#roster-mode { margin-bottom: 12px; }
 .waiver-note {
   display: flex;
   flex-wrap: wrap;
@@ -5064,9 +5044,6 @@ html.mfs-open .modal-overlay { z-index: 450; }
 
 /* ---------- Research tab (research.js, Beta 1.27) ---------- */
 /* Seven views: scroll sideways on phones, like the Vault subnav */
-.research-subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-.research-subnav::-webkit-scrollbar { display: none; }
-.research-subnav .seg-btn { flex: 0 0 auto; font-size: 10px; padding: 9px 12px; letter-spacing: 0.03em; white-space: nowrap; scroll-snap-align: start; }
 .research-pane { animation: fade .2s ease; }
 .rs-card {
   background: var(--bg-elev);
@@ -5908,8 +5885,6 @@ html.mfs-open .modal-overlay { z-index: 450; }
 .research-askbar .btn-ghost { width: auto; padding: 10px 16px; font-size: 12px; }
 
 /* ---------- Beta 1.37: Trades sub-tabs, Briefing, season impact, Settings ---------- */
-.trade-subnav { margin-bottom: 12px; }
-.trade-subnav .seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .seg-count { min-width: 18px; padding: 1px 5px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; font-weight: 900; line-height: 16px; }
 .seg-count[hidden] { display: none; }
 #trade-interest.card { padding-bottom: 6px; }
@@ -6322,7 +6297,6 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 }
 .poll-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .poll-actions button { width: auto; min-width: 96px; min-height: 44px; margin: 0; }
-@media (min-width: 1000px) { .standings-layout > .poll-card { grid-area: poll; } }
 .ds-usage a { color: inherit; text-decoration: underline; }
 
 /* ---------- Lineup check (own roster + Home) ---------- */
@@ -6337,3 +6311,51 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 .lineup-ok { margin: -4px 0 14px 4px; }
 .lineup-ok a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
 @media (max-width: 420px) { .lineup-card { flex-direction: column; align-items: stretch; } .lineup-fix { justify-content: center; } }
+
+/* ---------- Section bar: the parts of the open tab ---------- */
+.section-bar {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 14px 16px 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.section-bar[hidden] { display: none; }
+.section-bar::-webkit-scrollbar { display: none; }
+.sec-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 15px; border: 0; border-radius: 20px;
+  background: var(--bg-elev-2); color: var(--text-dim); font: 800 13px/1 var(--font); white-space: nowrap; cursor: pointer;
+}
+.sec-btn:last-child { margin-right: 16px; }
+.sec-btn.on { background: var(--tab-accent); color: var(--tab-fg); }
+.sec-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+
+/* ---------- Home ---------- */
+.home-layout > [hidden] { display: none; }
+#home-todos { display: flex; flex-direction: column; gap: 10px; }
+#home-todos[hidden] { display: none; }
+#home-todos .lineup-card { margin: 0; }
+.home-todo, .home-score {
+  width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); color: var(--text);
+  font: 600 14px/1.3 var(--font); text-align: left; cursor: pointer;
+}
+.home-todo { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-color: var(--tab-accent); }
+.home-todo-icon { font-size: 24px; }
+.home-todo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text-dim); }
+.home-todo-text b { font-size: 16px; font-weight: 900; color: var(--text); }
+.home-go { font-size: 22px; line-height: 1; color: var(--text-mute); }
+.home-score { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px 16px; }
+.home-score:focus-visible, .home-todo:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hs-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-dim); }
+.hs-line { margin-left: auto; color: var(--text); }
+.hs-team { display: flex; align-items: center; gap: 10px; }
+.hs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 800; }
+.hs-pts { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hs-proj { min-width: 34px; text-align: right; font-size: 14px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.hs-team.won .hs-pts { color: var(--green); }
+.hs-key { font-size: 12px; color: var(--text-mute); text-align: right; }
+#my-matchup-wrap { margin-bottom: 22px; }
+@media (min-width: 1000px) {
+  .section-bar { width: 100%; max-width: 1100px; margin: 0 auto; padding-left: 16px; -webkit-mask-image: none; mask-image: none; }
+}
+/* On Home the poll is a card like its neighbors, not a flat section. */
+html:not([data-density="none"]) #app .home-layout > .card.poll-card { margin: 0; padding: 16px; border: 1px solid var(--border); border-left: 3px solid var(--tab-accent); border-radius: var(--radius); background: var(--bg-elev); }

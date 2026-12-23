@@ -1,10 +1,12 @@
 {
-  "version": "1.47.0",
-  "title": "🔧 Fix It on ESPN",
+  "version": "1.48.0",
+  "title": "🏠 A New Home",
   "notes": [
-    "🔧 Someone in your lineup out, on bye or projected for zero? Your roster page now says so, with a button straight to your ESPN lineup.",
-    "🔔 On Android, lineup alerts have a Fix on ESPN button right on the notification.",
-    "📋 Nothing wrong? There's still a quick Set Lineup link on your roster.",
-    "📊 Also new: the app counts which screens get used, by team, so we improve the right things. Never what you write. Turn it off in Settings."
+    "🏠 The app opens on Home: anything that needs you, your score, the newsletter and your weekly briefing.",
+    "🧭 Five tabs instead of six: Home, Matchup, My Team, Trades and League. Tap a section at the top to move around inside a tab.",
+    "🏈 Waivers, Outlook, Plan, Watch and News are under My Team. Market and Edge are under Trades. Standings, Activity and the Vault are under League.",
+    "👓 Simple layout gets the same five tabs, with Activity and the Vault included.",
+    "📦 Nothing was removed. It all just has a better spot.",
+    "📊 The app counts which screens get used, by team, never what you write. You can turn that off in Settings."
   ]
 }

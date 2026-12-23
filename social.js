@@ -696,8 +696,7 @@ function actMarkSeen(items) {
   actUpdateDot(items);
 }
 function actUpdateDot(items = actItems()) {
-  const dot = $('.nav-btn[data-view="activity"]');
-  if (dot) dot.classList.toggle('has-new', actNewest(items) > (socRead('actSeen', 0) || 0));
+  setNavDot('activity', actNewest(items) > (socRead('actSeen', 0) || 0));
 }
 
 function actDataChanged() {

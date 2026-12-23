@@ -19,7 +19,6 @@
 .wrapped-card.unseen .wrc-play::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #a8ff3d; animation: wr-ping 2.2s ease-out infinite; }
 @keyframes wrc-drift { to { transform: translateX(12%); } }
 @keyframes wr-ping { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
-@media (min-width: 1000px) { .standings-layout > .wrapped-card { grid-area: wrapped; } }
 
 /* ---------- player shell ---------- */
 .wr {

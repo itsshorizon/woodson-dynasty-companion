@@ -54,7 +54,7 @@ const state = {
   tradePrefill: null,
   selectedRosterTeamId: null,
   selectedDraftTeamId: null,
-  rosterMode: 'teams',     // 'teams' | 'waivers' (Rosters tab toggle)
+  rosterMode: 'teams',     // 'teams' | 'waivers' (My Team sections)
   freeAgents: new Map(),   // playerId → player object, same shape as parseRoster rows
   waivers: { loadedAt: 0, live: false, asOf: null, pos: 'ALL', sort: 'value', q: '', shown: 40 },
   myTeamId: null,
@@ -1574,7 +1574,7 @@ function showScoreWeek(week) {
 
 function renderScores() {
   const el = $('#scores-content');
-  // Your own matchup is pinned above everything on Standings.
+  // Your own matchup is pinned above everyone else's.
   const mine = state.myTeamId == null ? null
     : state.matchups.find((m) => m.home.teamId === state.myTeamId || m.away.teamId === state.myTeamId);
   const wrap = $('#my-matchup-wrap');
@@ -1583,6 +1583,7 @@ function renderScores() {
     $('#my-matchup').innerHTML = mine ? matchupCardHTML(mine, true) : '';
     wireScoreboard($('#my-matchup'));
   }
+  renderHomeScore(mine);
   // The list below can step back through past weeks; the pinned card stays live.
   const cur = state.currentWeek;
   const week = state.scoreWeek || cur;
@@ -1600,6 +1601,71 @@ function renderScores() {
   wireScoreboard(el);
   renderMatchupFs();
   renderPointsBreakdown();
+}
+
+/* ----------------------- Home -----------------------
+ * What needs me, my score, then the story and my briefing. Each part
+ * hides itself when it has nothing to say.
+ * --------------------------------------------------- */
+
+function renderTodos() {
+  const el = $('#home-todos');
+  if (!el) return;
+  const { incoming } = tradesForMe();
+  const from = incoming.length ? (teamById(Number(incoming[0].teamAId)) || teamByName(incoming[0].teamProposing)) : null;
+  const html = lineupCardHTML() + (incoming.length ? `
+    <button type="button" class="home-todo" data-todo="offers">
+      ${from ? teamLogoHTML(from, 40) : '<span class="home-todo-icon" aria-hidden="true">🤝</span>'}
+      <span class="home-todo-text"><b>${incoming.length === 1 ? 'Trade offer to answer' : `${incoming.length} trade offers to answer`}</b>
+        <span>From ${escapeHtml([...new Set(incoming.map((t) => String(t.teamProposing || '').trim()))].join(', '))}</span></span>
+      <span class="home-go" aria-hidden="true">›</span>
+    </button>` : '');
+  el.hidden = !html;
+  el.innerHTML = html;
+  el.onclick = (e) => { if (e.target.closest('[data-todo]')) setView('trades'); };
+}
+
+// My game in one row. Tap for lineups, win odds and the other games.
+function renderHomeScore(m) {
+  const el = $('#home-score');
+  if (!el) return;
+  el.hidden = !m;
+  if (!m) return;
+  const [me, them] = sidesOf(m);
+  const live = [m.home.teamId, m.away.teamId].some((id) => lineupStatus(id, m.week)?.playing);
+  const over = m.winner === 'HOME' || m.winner === 'AWAY';
+  const row = (s) => {
+    const t = teamById(m[s].teamId) || BYE_TEAM;
+    return `<span class="hs-team ${m.winner === winnerCode(s) ? 'won' : ''}">${teamLogoHTML(t, 32)}<span class="hs-name">${escapeHtml(t.name.trim())}</span>
+      <span class="hs-pts">${m[s].score.toFixed(1)}</span>${over ? '' : `<span class="hs-proj">${m[s].proj != null ? m[s].proj.toFixed(0) : ''}</span>`}</span>`;
+  };
+  const p = m[me].winProb;
+  const line = over ? 'Final' : p == null ? '' : `${pct(p)}% to win`;
+  el.innerHTML = `
+    <span class="hs-top"><span>Week ${m.week}</span>${live ? '<span class="live-pill">Live</span>' : ''}<span class="hs-line">${line}</span><span class="home-go" aria-hidden="true">›</span></span>
+    ${row(me)}${row(them)}
+    ${over ? '' : '<span class="hs-key">score · projected</span>'}`;
+}
+
+// The briefing plays out the rest of the season, so let the page paint first.
+function renderBriefing() {
+  if (isSimple() || typeof rsRenderBrief !== 'function') return;
+  setTimeout(rsRenderBrief, 60);
+}
+
+function renderHome() {
+  renderTodos();
+  renderPollCard();
+  renderBriefing();
+}
+
+// Every visit to Home. Offers are read again at most every 2 minutes.
+let _homeTradesAt = Date.now();
+function openHome() {
+  renderHome();
+  if (Date.now() - _homeTradesAt < 120e3) return;
+  _homeTradesAt = Date.now();
+  loadAllTrades();
 }
 
 /* ----------------------- Full-screen matchup -----------------------
@@ -2005,6 +2071,7 @@ async function refreshMyLineup() {
 }
 function renderLineupCards() {
   if (state.selectedRosterTeamId === state.myTeamId && state.rosterMode !== 'waivers') renderRoster();
+  renderTodos();
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-espn-lineup]')) _lineupVisit = true; });
 document.addEventListener('visibilitychange', () => {
@@ -2245,19 +2312,14 @@ function showWaivers() {
   loadWaivers().then(renderWaivers);
 }
 
-function wireRosterMode() {
-  const seg = $('#roster-mode');
-  if (!seg || seg.dataset.wired) return;
-  seg.dataset.wired = '1';
-  seg.onclick = (e) => {
-    const btn = e.target.closest('[data-mode]');
-    if (!btn) return;
-    state.rosterMode = btn.dataset.mode;
-    $$('.seg-btn', seg).forEach((b) => b.classList.toggle('active', b === btn));
-    $('#roster-teams-pane').hidden = state.rosterMode !== 'teams';
-    $('#waivers-pane').hidden = state.rosterMode !== 'waivers';
-    if (state.rosterMode === 'waivers') showWaivers();
-  };
+// Rosters or Waivers inside #view-rosters. setView('rosters') fills the waiver list.
+function setRosterMode(mode) {
+  state.rosterMode = mode;
+  $('#roster-teams-pane').hidden = mode !== 'teams';
+  $('#waivers-pane').hidden = mode !== 'waivers';
+}
+
+function wireWaiverSearch() {
   const input = $('#waiver-search');
   if (input) input.oninput = () => { state.waivers.q = input.value; state.waivers.shown = WAIVER_PAGE; renderWaivers(); };
 }
@@ -2484,7 +2546,7 @@ function populateTradeTeamSelects() {
   if (my) {
     aSel.innerHTML = `<option value="${my.id}" ${teamOptionAttrs(my)}>${escapeHtml(my.name)}</option>`;
     aSel.disabled = true;
-    aSel.title = 'Locked to your team. Change it from the Research tab.';
+    aSel.title = 'Locked to your team. Change it in Settings.';
     // Side B: every OTHER team (self is not tradeable with self)
     bSel.innerHTML = '<option value="">Select trade partner...</option>' +
       state.teams
@@ -2495,9 +2557,9 @@ function populateTradeTeamSelects() {
     // Preload the user's roster on side A
     renderTradeAssets('a');
   } else {
-    aSel.innerHTML = '<option value="">Choose your team in Research first</option>';
+    aSel.innerHTML = '<option value="">Choose your team in Settings first</option>';
     aSel.disabled = true;
-    aSel.title = 'Set your identity on the Research tab before proposing trades.';
+    aSel.title = 'Pick your team in Settings before proposing trades.';
     bSel.innerHTML = '<option value="">Select trade partner...</option>' +
       state.teams.map((t) => `<option value="${t.id}" ${teamOptionAttrs(t)}>${escapeHtml(t.name)}</option>`).join('');
     bSel.disabled = false;
@@ -2557,34 +2619,23 @@ function tradeTab(name) {
   state.tradeTab = name;
   if (document.body.dataset.theme === 'trades') track('screen', `trades-${name}`);
   try { localStorage.setItem(TRADE_TAB_KEY, name); } catch (err) { /* storage blocked */ }
-  $$('#trade-subnav [data-ts]').forEach((b) => b.classList.toggle('active', b.dataset.ts === name));
   $$('#view-trades .trade-pane').forEach((pane) => { pane.hidden = pane.dataset.pane !== name; });
+  renderNav();
 }
 
 // Called on every visit to Trades. A prefilled deal opens Build, an offer
 // waiting on me opens Offers, otherwise the tab I used last.
 function enterTradeTabs() {
-  const nav = $('#trade-subnav');
-  if (nav && !nav.dataset.wired) {
-    nav.dataset.wired = '1';
-    nav.onclick = (e) => {
-      const btn = e.target.closest('[data-ts]');
-      if (!btn) return;
-      tradeTab(btn.dataset.ts);
-      window.scrollTo({ top: 0 });
-    };
-  }
   let saved = null;
   try { saved = localStorage.getItem(TRADE_TAB_KEY); } catch (err) { /* storage blocked */ }
   tradeTab(state.tradePrefill ? 'build' : tradesForMe().incoming.length ? 'offers' : saved || 'offers');
 }
 
-// Offers waiting on me: a count on the Offers tab and a dot on the bottom nav.
+// Offers waiting on me: a count on Offers, a dot on the Trades tab, a line on Home.
 function updateOfferCount() {
   const n = tradesForMe().incoming.length;
-  const count = $('#trade-offers-count');
-  if (count) { count.hidden = !n; count.textContent = n; }
-  $('.nav-btn[data-view="trades"]')?.classList.toggle('has-new', n > 0);
+  setNavDot('offers', n || false);
+  renderTodos();
 }
 
 /* ----------------------- Trade Block UI ----------------------- */
@@ -4691,7 +4742,10 @@ function showTeamPicker() {
     modal.hidden = true;
     if ($('#view-myteam').classList.contains('active')) renderMyTeam();
     if ($('#view-trades').classList.contains('active')) setView('trades');
-    renderPollCard();
+    state.selectedRosterTeamId = id;
+    if (state.teams.length) { renderRosterPills(); renderRoster(); renderScores(); }
+    if (typeof renderWrappedCard === 'function') renderWrappedCard();
+    renderHome();
     setTimeout(maybePromptLayout, 400);
   };
   modal.hidden = false;
@@ -5119,8 +5173,8 @@ const DENSITIES = [
   { key: 'compact', title: 'Compact', sub: 'Same features, tighter' },
   { key: 'simple', title: 'Simple', sub: 'Bigger text, just the basics' },
 ];
-// Tabs Simple mode leaves out of the bottom nav.
-const SIMPLE_HIDDEN_VIEWS = ['activity', 'myteam', 'vault'];
+// Screens Simple leaves out (sections marked simple in SECTIONS stay).
+const SIMPLE_HIDDEN_VIEWS = ['myteam'];
 
 function isSimple() {
   return document.documentElement.getAttribute('data-density') === 'simple';
@@ -5132,7 +5186,7 @@ function setDensity(d) {
   try { localStorage.setItem('density', d); } catch (err) { /* storage blocked */ }
   if (prev === d) return;
   // Re-enter the current tab so layout-specific rendering (Simple trades,
-  // hidden tabs) catches up. Simple's hidden tabs fall back to Standings.
+  // hidden tabs) catches up. Screens Simple hides fall back to Home.
   const current = document.body.dataset.theme;
   if (current && VIEW_ORDER.includes(current)) setView(current);
 }
@@ -5177,7 +5231,7 @@ function initDensity() {
       if (e.target.closest('[data-display-done]')) close();
     };
   }
-  // "Switch to full app" link at the bottom of Simple's Standings
+  // "Switch to full app" link at the bottom of Simple's Home
   $('#simple-switch')?.addEventListener('click', () => openDisplaySheet());
 }
 
@@ -5260,16 +5314,111 @@ function maybePromptLayout() {
 
 /* ----------------------- Navigation ----------------------- */
 
-const VIEW_TITLES = {
-  standings: 'STANDINGS',
-  activity: 'ACTIVITY',
-  rosters: 'ROSTERS',
-  myteam: 'RESEARCH',
-  trades: 'TRADE DESK',
-  vault: 'VAULT',
+/* Five tabs. A "view" is one screen (#view-…); Matchup and Home are one view each,
+ * the others hold several, picked from the section bar. To move a section to
+ * another tab, move its line here: nothing else depends on where it sits.
+ *   view   which #view-… to show
+ *   mode   Rosters: 'teams' | 'waivers'      ts  Trades sub-tab (tradeTab)
+ *   rs     Research pane (research.js)       simple  also shown in Simple layout */
+const TAB_TITLES = { home: 'HOME', matchup: 'MATCHUP', team: 'MY TEAM', trades: 'TRADES', league: 'LEAGUE' };
+const SECTIONS = {
+  team: [
+    { id: 'roster', label: 'Roster', view: 'rosters', mode: 'teams', simple: true },
+    { id: 'waivers', label: 'Waivers', view: 'rosters', mode: 'waivers' },
+    { id: 'outlook', label: 'Outlook', view: 'myteam', rs: 'outlook' },
+    { id: 'plan', label: 'Plan', view: 'myteam', rs: 'moves' },
+    { id: 'watch', label: 'Watch', view: 'myteam', rs: 'watch' },
+    { id: 'news', label: 'News', view: 'myteam', rs: 'news' },
+  ],
+  trades: [
+    { id: 'offers', label: 'Offers', view: 'trades', ts: 'offers' },
+    { id: 'find', label: 'Find', view: 'trades', ts: 'find' },
+    { id: 'build', label: 'Build', view: 'trades', ts: 'build' },
+    { id: 'feed', label: 'Feed', view: 'trades', ts: 'feed' },
+    { id: 'market', label: 'Market', view: 'myteam', rs: 'market' },
+    { id: 'edge', label: 'Edge', view: 'myteam', rs: 'edge' },
+  ],
+  league: [
+    { id: 'standings', label: 'Standings', view: 'standings', simple: true },
+    { id: 'activity', label: 'Activity', view: 'activity', simple: true },
+    { id: 'vault', label: 'Vault', view: 'vault', simple: true },
+    { id: 'map', label: 'Team Map', view: 'myteam', rs: 'league' },
+  ],
 };
+const VIEW_ORDER = ['home', 'matchup', 'rosters', 'myteam', 'trades', 'standings', 'activity', 'vault'];
+const LIVE_VIEWS = ['home', 'matchup', 'standings']; // screens the live poll keeps fresh
 
-const VIEW_ORDER = ['standings', 'activity', 'rosters', 'myteam', 'trades', 'vault'];
+const NAV = { last: {}, dots: {} }; // last section per tab this visit; what's new per section
+
+const tabSections = (tab) => (SECTIONS[tab] || []).filter((s) => s.simple || !isSimple());
+
+// Where the open screen sits: { tab, id }. id is null when the tab has no sections.
+function currentSpot() {
+  const view = document.body.dataset.theme;
+  const rs = typeof RS !== 'undefined' ? RS.sub : 'outlook';
+  for (const [tab, list] of Object.entries(SECTIONS)) {
+    const hit = list.find((s) => s.view === view && (!s.mode || s.mode === state.rosterMode)
+      && (!s.ts || s.ts === (state.tradeTab || 'offers')) && (!s.rs || s.rs === rs));
+    if (hit) return { tab, id: hit.id };
+  }
+  return { tab: TAB_TITLES[view] ? view : 'home', id: null };
+}
+
+// Redraw the title, bottom tabs, section bar and "new" dots for the open screen.
+function renderNav() {
+  const { tab, id } = currentSpot();
+  const moved = NAV.tab !== tab || NAV.id !== id;
+  NAV.tab = tab;
+  NAV.id = id;
+  if (id) NAV.last[tab] = id;
+  document.body.dataset.tab = tab;
+  $('#view-title').textContent = TAB_TITLES[tab];
+  $$('.nav-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+    b.classList.toggle('has-new', (SECTIONS[b.dataset.tab] || []).some((s) => NAV.dots[s.id]));
+  });
+  const bar = $('#section-bar');
+  const list = tabSections(tab);
+  bar.hidden = list.length < 2;
+  bar.innerHTML = bar.hidden ? '' : list.map((s) => `
+    <button type="button" class="sec-btn ${s.id === id ? 'on' : ''}" data-section="${s.id}" aria-current="${s.id === id ? 'true' : 'false'}">${s.label}${
+  NAV.dots[s.id] ? (typeof NAV.dots[s.id] === 'number' ? `<span class="seg-count">${NAV.dots[s.id]}</span>` : '<i class="sec-dot" aria-label="new"></i>') : ''}</button>`).join('');
+  const on = $('.sec-btn.on', bar);
+  if (on && moved) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+}
+
+// Mark a section as having something new: a number shows as a count, true as a dot.
+function setNavDot(section, value) {
+  if (NAV.dots[section] === value) return;
+  NAV.dots[section] = value;
+  renderNav();
+}
+
+function openSection(tab, id) {
+  const s = tabSections(tab).find((x) => x.id === id);
+  if (!s) { setView(tab === 'team' ? 'rosters' : tab === 'league' ? 'standings' : tab); return; }
+  if (s.rs) { rsGo(s.rs); return; }
+  if (s.mode) {
+    setRosterMode(s.mode);
+    if (s.mode === 'teams' && state.myTeamId && state.teams.length) { // "Roster" is mine; browse others from the pills
+      state.selectedRosterTeamId = state.myTeamId;
+      renderRosterPills();
+      renderRoster();
+    }
+  }
+  setView(s.view);
+  if (s.ts) tradeTab(s.ts); // after setView, which picks a sub-tab of its own
+}
+
+// Bottom tab: back to the section I last used there. Tap it again for the first one.
+function openTab(tab) {
+  const list = tabSections(tab);
+  if (!list.length) { setView(tab); return; }
+  if (NAV.tab === tab) { openSection(tab, list[0].id); return; }
+  if (tab === 'trades' && tradesForMe().incoming.length) { openSection(tab, 'offers'); return; }
+  openSection(tab, list.some((s) => s.id === NAV.last[tab]) ? NAV.last[tab] : list[0].id);
+}
 
 function flashAmbientBar() {
   const bar = $('#ambient-bar');
@@ -5281,8 +5430,8 @@ function flashAmbientBar() {
 }
 
 function setView(name) {
-  // Simple layout has no Activity / Research / Vault tabs (push links included).
-  if (isSimple() && SIMPLE_HIDDEN_VIEWS.includes(name)) name = 'standings';
+  // Simple layout has no Research panes (push links included).
+  if (isSimple() && SIMPLE_HIDDEN_VIEWS.includes(name)) name = 'home';
   const oldName = document.body.dataset.theme;
   const oldIdx = VIEW_ORDER.indexOf(oldName);
   const newIdx = VIEW_ORDER.indexOf(name);
@@ -5298,8 +5447,6 @@ function setView(name) {
 
   $$('.view').forEach((v) => v.classList.remove('active'));
   $(`#view-${name}`).classList.add('active');
-  $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
-  $('#view-title').textContent = VIEW_TITLES[name];
   document.body.dataset.theme = name;
   flashAmbientBar();
   // Scroll-to-top so the new view always starts at its header
@@ -5319,7 +5466,8 @@ function setView(name) {
     }
   }, 580);
   // Trades, Research and the Vault count the sub-tab that opens instead.
-  if (!['trades', 'myteam', 'vault'].includes(name)) track('screen', name);
+  if (!['trades', 'myteam', 'vault'].includes(name)) track('screen', name === 'rosters' && state.rosterMode === 'waivers' ? 'waivers' : name);
+  if (name === 'home') openHome();
   if (name === 'trades') {
     enterTradeTabs();
     // Beta 1.5: refresh the identity lock on every tab entry so team switches propagate instantly
@@ -5338,22 +5486,28 @@ function setView(name) {
     if (typeof tcInitTradesView === 'function') tcInitTradesView();
   }
   if (name === 'myteam') {
-    if (typeof rsInit === 'function') rsInit(); // Research subnav (research.js)
-    // The Briefing lists offers waiting on me: redraw it once trades are fresh.
-    loadAllTrades().then(() => { if (typeof RS !== 'undefined' && RS.sub === 'brief') renderMyTeam(); });
+    if (typeof rsInit === 'function') rsInit(); // Research panes (research.js)
     loadTradeBlock(); // refresh for badges
   }
   if (name === 'rosters') {
     loadTradeBlock().then(renderRoster);
     wireRosterSearch();
-    wireRosterMode();
-    // Simple has no Waivers toggle: always show the team rosters.
-    if (isSimple() && state.rosterMode === 'waivers') $('#roster-mode [data-mode="teams"]')?.click();
+    wireWaiverSearch();
+    // Simple has no Waivers section: always show the team rosters.
+    if (isSimple()) setRosterMode('teams');
     else if (state.rosterMode === 'waivers') showWaivers();
   }
   if (name === 'vault') initVaultView();
   if (name === 'activity' && typeof actOpen === 'function') actOpen();
+  renderNav();
   setTimeout(maybePromptLayout, 600);
+}
+
+// Notifications sent before the five tabs still say standings (scores, newsletter)
+// and myteam (the briefing). Both live on Home now.
+function openFromLink(view) {
+  const name = { standings: 'home', myteam: 'home' }[view] || view;
+  if (VIEW_ORDER.includes(name) && name !== document.body.dataset.theme) setView(name);
 }
 
 // ?view=trades etc. (tapped push notifications): open that tab, then tidy the URL.
@@ -5362,14 +5516,18 @@ function openDeepLinkView() {
   const view = params.get('view');
   if (!view) return;
   track('push');
-  if (VIEW_ORDER.includes(view) && view !== 'standings') setView(view);
+  openFromLink(view);
   params.delete('view');
   history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
 }
 
 function wireNavigation() {
-  $$('.nav-btn').forEach((btn) => { btn.onclick = () => setView(btn.dataset.view); });
-  // #standings-toggle was removed in V2.2 (Leaderboard + Scores now render side-by-side).
+  $$('.nav-btn').forEach((btn) => { btn.onclick = () => openTab(btn.dataset.tab); });
+  $('#section-bar').onclick = (e) => {
+    const btn = e.target.closest('[data-section]');
+    if (btn) openSection(NAV.tab, btn.dataset.section);
+  };
+  $('#home-score').onclick = () => setView('matchup');
 }
 
 /* ----------------------- Boot ----------------------- */
@@ -5381,7 +5539,7 @@ function scoresSignature() {
   return JSON.stringify([state.matchups, state.nflGames, state.boxscores[state.currentWeek]?.byTeam || null, [...state.expandedMatchups], state.fsKey]);
 }
 
-/* Live poll. Only runs while the app is visible on Standings (or the
+/* Live poll. Only runs while the app is visible on Home, Matchup or Standings (or the
  * full-screen matchup is open), so it never steps on Trade Desk / Vault work.
  *  - NFL games on: every 15s, using the light scores feed (or the open box
  *    score, which carries the same totals). The ~7 MB full league load runs
@@ -5396,7 +5554,7 @@ async function livePollTick() {
   let delay = 60000;
   try {
     const watching = document.visibilityState === 'visible'
-      && (document.body.dataset.theme === 'standings' || state.fsKey);
+      && (LIVE_VIEWS.includes(document.body.dataset.theme) || state.fsKey);
     if (watching) {
       await loadNflGames();
       const live = anyNflLive();
@@ -5439,11 +5597,12 @@ async function boot() {
   checkForAppUpdates(); // not awaited; early, so a stale page reloads before it fills in
   loadMyTeamId();
   track('open');
-  track('screen', 'standings');
+  track('screen', 'home');
   initTheme();
   initDensity();
   wireNavigation();
-  document.body.dataset.theme = 'standings'; // initial tab theme
+  document.body.dataset.theme = 'home';
+  renderNav();
   openDeepLinkView();
   $('#standings-content').innerHTML = skeletonRows(8);
   $('#scores-content').innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton skel-match"></div>').join('');
@@ -5471,6 +5630,8 @@ async function boot() {
     renderClinchScenarios();
     if (typeof renderWrappedCard === 'function') renderWrappedCard();
     renderPollCard();
+    renderTodos();
+    renderBriefing();
     renderScheduleLuckChart();
     state.standingsSig = standingsSignature();
     state.scoresSig = scoresSignature();
@@ -7723,7 +7884,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.47.0';
+const BUILD_ID = '1.48.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

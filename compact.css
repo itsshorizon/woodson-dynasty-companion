@@ -625,8 +625,6 @@
 [data-density="compact"] .rx-chip, [data-density="compact"] .rx-add { min-height: 26px; padding: 2px 8px; }
 
 /* Beta 1.37 screens: Trades tabs, Briefing, season impact, Settings */
-[data-density="compact"] .trade-subnav { margin-bottom: 8px; }
-[data-density="compact"] .trade-subnav .seg-btn { gap: 4px; }
 [data-density="compact"] .seg-count { min-width: 16px; padding: 0 4px; font-size: 9px; line-height: 14px; }
 [data-density="compact"] .tv-feed-dead { margin-top: 10px; }
 [data-density="compact"] .tv-impact { margin-top: 8px; padding: 8px 10px; border-radius: 10px; }
@@ -648,3 +646,11 @@
 [data-density="compact"] .rs-brief-title { font-size: 13px; }
 [data-density="compact"] .roster-picks { margin-top: 12px; }
 [data-density="compact"] .ds-tools { gap: 6px; }
+
+/* ---------- Section bar + Home (1.48) ---------- */
+[data-density="compact"] .section-bar { padding: 10px 10px 0; gap: 6px; }
+[data-density="compact"] .sec-btn { min-height: 34px; padding: 0 12px; font-size: 12px; }
+[data-density="compact"] .home-layout { gap: 10px; }
+[data-density="compact"] .home-score { padding: 10px 12px; gap: 6px; }
+[data-density="compact"] .hs-pts { font-size: 20px; }
+[data-density="compact"] .hs-name { font-size: 14px; }

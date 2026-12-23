@@ -756,6 +756,7 @@ function tcRenderTeamValueVault() {
       const row = e.target.closest('.tv-board-row');
       if (!row) return;
       state.selectedRosterTeamId = Number(row.dataset.teamId);
+      setRosterMode('teams');
       setView('rosters');
       renderRosterPills();
       renderRoster();

@@ -292,7 +292,7 @@ function pushOpenView(url) {
   try {
     track('push');
     const view = new URL(url, location.href).searchParams.get('view');
-    if (view && typeof VIEW_ORDER !== 'undefined' && VIEW_ORDER.includes(view)) setView(view);
+    if (view) openFromLink(view);
   } catch (e) { /* bad url */ }
 }
 
