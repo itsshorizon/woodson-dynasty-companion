@@ -62,7 +62,7 @@ const state = {
   powerRanks: [],          // [{ teamId, rank, score }] sorted best->worst
   history: {},             // { 2022: {teams, members, schedule, draftDetail}, ... }
   historyLoaded: false,
-  vaultSubview: 'board',   // 'records' | 'board' (Draft) | 'teamvalue' | 'managers' | 'playerindex' | 'rivalry'  (old ids timemachine/resumes/managerindex map via vaultSubNormalize)
+  vaultSubview: 'records',   // 'records' | 'teamvalue' | 'managers' | 'playerindex' | 'rivalry'  (old ids resumes/managerindex map via vaultSubNormalize)
   selectedBoardYear: 2027,
   selectedTimeMachineYear: null, // newest season once history loads
   selectedResumeMemberId: null,
@@ -704,9 +704,39 @@ function powerRankFor(teamId) {
   return state.powerRanks.find((p) => p.teamId === teamId);
 }
 
+// Four quick answers above the table, from this season's finished games.
+function renderLeagueLeaders() {
+  const el = $('#st-leaders');
+  if (!el) return;
+  const regular = state.regularSeasonWeeks || 14;
+  const scores = (state.schedule || []).filter((m) => m.winner && m.winner !== 'UNDECIDED')
+    .flatMap((m) => [m.home, m.away].filter((s) => s?.teamId != null)
+      .map((s) => ({ id: s.teamId, pts: s.totalPoints || 0, week: m.matchupPeriodId })));
+  el.hidden = !scores.length;
+  if (!scores.length) return;
+  const top = (list, f) => list.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const best = top(scores, (s) => s.pts);
+  const lastWeek = Math.max(...scores.map((s) => s.week));
+  const recent = top(scores.filter((s) => s.week === lastWeek), (s) => s.pts);
+  const offense = top(state.teams, (t) => t.pf);
+  const runs = state.teams.map((t) => ({ id: t.id, s: PlayoffEngine.streakOf(state.schedule, t.id, regular) })).filter((r) => r.s?.type === 'W');
+  const hot = runs.length ? top(runs, (r) => r.s.n) : null;
+  const tile = (label, id, value, note) => {
+    const t = teamById(id);
+    return t ? `<div class="stl-tile"><span class="stl-label">${label}</span><b>${value}</b><span class="stl-team">${teamLogoHTML(t, 20)}<span>${escapeHtml(t.name.trim())}</span></span><small>${note}</small></div>` : '';
+  };
+  el.innerHTML = `<h3 class="split-h">League Leaders</h3><div class="stl-grid">
+    ${tile('Best offense', offense.id, offense.pf.toFixed(1), 'points this season')}
+    ${tile('Season high', best.id, best.pts.toFixed(1), `Week ${best.week}`)}
+    ${tile('Top score', recent.id, recent.pts.toFixed(1), `Week ${lastWeek}`)}
+    ${hot && hot.s.n > 1 ? tile('Hottest', hot.id, `${hot.s.n} wins`, 'in a row, regular season') : ''}
+  </div>`;
+}
+
 function renderStandings() {
   const el = $('#standings-content');
   if (!state.teams.length) { el.innerHTML = empty('No teams loaded'); return; }
+  renderLeagueLeaders();
   computePowerRanks();
   // Teams are sorted by ESPN's playoffSeed, so the first N rows are in today.
   const playoffCount = state.playoffTeamCount || 6;
@@ -718,7 +748,7 @@ function renderStandings() {
     const arrow = powerDelta > 0 ? '▲' : powerDelta < 0 ? '▼' : '•';
     const badges = storylineBadgesFor(t);
     return `
-      <div class="standings-row ${i < playoffCount ? 'top-tier' : ''}">
+      <div class="standings-row ${i < playoffCount ? 'top-tier' : ''} ${t.id === state.myTeamId ? 'mine' : ''}">
         <div class="rank ${i < playoffCount ? 'top' : ''}">${standingsRank}</div>
         <div>
           <div class="team-name">${teamLogoHTML(t, 22)}${escapeHtml(t.name)}</div>
@@ -1527,7 +1557,7 @@ function matchupCardHTML(m, mine = false) {
 // Click/keyboard handling shared by the pinned card and the This Week list.
 function wireScoreboard(el) {
   const toggle = async (head) => {
-    const key = head.closest('.matchup').dataset.key;
+    const key = head.closest('[data-key]').dataset.key;
     if (state.expandedMatchups.has(key)) state.expandedMatchups.delete(key);
     else state.expandedMatchups.add(key);
     renderScores();
@@ -1599,6 +1629,13 @@ function renderScores() {
   el.innerHTML = (cur > 1 ? nav : '')
     + (shown.length ? shown.map((m) => matchupCardHTML(m)).join('') : empty(week === cur ? 'No other matchups this week' : 'No games that week'));
   wireScoreboard(el);
+  // Standings lists every game this week, mine included.
+  const all = $('#standings-games');
+  if (all) {
+    all.closest('section').hidden = !state.matchups.length;
+    all.innerHTML = state.matchups.map((m) => matchupCardHTML(m, m === mine)).join('');
+    wireScoreboard(all);
+  }
   renderMatchupFs();
   renderPointsBreakdown();
 }
@@ -1625,12 +1662,16 @@ function renderTodos() {
   el.onclick = (e) => { if (e.target.closest('[data-todo]')) setView('trades'); };
 }
 
-// My game in one row. Tap for lineups, win odds and the other games.
+// My game. Tap to open the lineups right here, or go full screen.
 function renderHomeScore(m) {
   const el = $('#home-score');
   if (!el) return;
   el.hidden = !m;
   if (!m) return;
+  const key = matchupKey(m);
+  const open = state.expandedMatchups.has(key);
+  el.dataset.key = key;
+  el.classList.toggle('expanded', open);
   const [me, them] = sidesOf(m);
   const live = [m.home.teamId, m.away.teamId].some((id) => lineupStatus(id, m.week)?.playing);
   const over = m.winner === 'HOME' || m.winner === 'AWAY';
@@ -1641,10 +1682,23 @@ function renderHomeScore(m) {
   };
   const p = m[me].winProb;
   const line = over ? 'Final' : p == null ? '' : `${pct(p)}% to win`;
+  const odds = over || p == null ? '' : `<span class="hs-bar"><span class="wp-bar"><i class="${p >= 0.5 ? 'fav' : ''}" style="width:${pct(p)}%"></i><i class="${p < 0.5 ? 'fav' : ''}" style="width:${100 - pct(p)}%"></i></span></span>`;
+  // A live redraw replaces the buttons: keep the keyboard where it was.
+  const focused = el.contains(document.activeElement) ? document.activeElement.dataset.hs : null;
   el.innerHTML = `
-    <span class="hs-top"><span>Week ${m.week}</span>${live ? '<span class="live-pill">Live</span>' : ''}<span class="hs-line">${line}</span><span class="home-go" aria-hidden="true">›</span></span>
-    ${row(me)}${row(them)}
-    ${over ? '' : '<span class="hs-key">score · projected</span>'}`;
+    <div class="matchup-head hs-head">
+      <span class="hs-top"><span>Week ${m.week}</span>${live ? '<span class="live-pill">Live</span>' : ''}<span class="hs-line">${line}</span></span>
+      ${row(me)}${row(them)}
+      ${odds}
+      ${over ? '' : '<span class="hs-key">score · projected</span>'}
+    </div>
+    <div class="hs-actions">
+      <button type="button" class="matchup-head hs-btn" data-hs="open" aria-expanded="${open}">${open ? 'Hide lineups' : 'Show lineups'} <span class="chev" aria-hidden="true">▾</span></button>
+      <button type="button" class="fs-btn hs-btn" data-hs="full" data-fs="${key}">⤢ Full screen</button>
+    </div>
+    ${open ? renderMatchupDetail(m) : ''}`;
+  if (focused) $(`[data-hs="${focused}"]`, el)?.focus();
+  wireScoreboard(el);
 }
 
 // The briefing plays out the rest of the season, so let the page paint first.
@@ -3709,6 +3763,11 @@ function initVaultView() {
     };
     sub.dataset.wired = '1';
   }
+  renderVaultSubview();
+}
+
+// League > Draft Board: who owns which future pick, then every past draft.
+function initDraftView() {
   // Wire board year toggle once
   const ybt = $('#board-year-toggle');
   if (!ybt.dataset.wired) {
@@ -3733,14 +3792,18 @@ function initVaultView() {
     };
     tmt.dataset.wired = '1';
   }
-  renderVaultSubview();
+  loadDraftPicks().then(renderDraftBoard);
+  ensureHistoryLoaded().then(() => {
+    renderVaultYears();
+    renderTimeMachine();
+  });
 }
 
-const VAULT_SUBS = ['records', 'board', 'teamvalue', 'managers', 'playerindex', 'rivalry'];
-const VAULT_SUB_LEGACY = { timemachine: 'board', resumes: 'managers', managerindex: 'managers' };
+const VAULT_SUBS = ['records', 'teamvalue', 'managers', 'playerindex', 'rivalry'];
+const VAULT_SUB_LEGACY = { resumes: 'managers', managerindex: 'managers' };
 function vaultSubNormalize(id) {
   id = VAULT_SUB_LEGACY[id] || id;
-  return VAULT_SUBS.includes(id) ? id : 'board';
+  return VAULT_SUBS.includes(id) ? id : 'records';
 }
 
 function renderVaultSubview() {
@@ -3757,9 +3820,6 @@ function renderVaultSubview() {
     if (sub === 'records') {
       renderExtremesRecordBook();
       renderTraumaLedger();
-    } else if (sub === 'board') {
-      loadDraftPicks().then(renderDraftBoard);
-      renderTimeMachine();
     } else if (sub === 'teamvalue') {
       if (typeof tcRenderTeamValueVault === 'function') tcRenderTeamValueVault();
     } else if (sub === 'rivalry') {
@@ -5340,12 +5400,13 @@ const SECTIONS = {
   ],
   league: [
     { id: 'standings', label: 'Standings', view: 'standings', simple: true },
+    { id: 'draft', label: 'Draft Board', view: 'draft', simple: true },
     { id: 'activity', label: 'Activity', view: 'activity', simple: true },
     { id: 'vault', label: 'Vault', view: 'vault', simple: true },
     { id: 'map', label: 'Team Map', view: 'myteam', rs: 'league' },
   ],
 };
-const VIEW_ORDER = ['home', 'matchup', 'rosters', 'myteam', 'trades', 'standings', 'activity', 'vault'];
+const VIEW_ORDER = ['home', 'matchup', 'rosters', 'myteam', 'trades', 'standings', 'draft', 'activity', 'vault'];
 const LIVE_VIEWS = ['home', 'matchup', 'standings']; // screens the live poll keeps fresh
 
 const NAV = { last: {}, dots: {} }; // last section per tab this visit; what's new per section
@@ -5461,8 +5522,9 @@ function setView(name) {
 
   // Resize the rest of Chart.js instances after the slide settles
   setTimeout(() => {
+    if (name === 'draft') _stealsChart?.resize();
     if (name === 'vault') {
-      [_arcChart, _stealsChart, _alltimeLuckChart, _volatilityChart, _allplayChart, _dnaChart, _posChart].forEach((c) => c && c.resize && c.resize());
+      [_arcChart, _alltimeLuckChart, _volatilityChart, _allplayChart, _dnaChart, _posChart].forEach((c) => c && c.resize && c.resize());
     }
   }, 580);
   // Trades, Research and the Vault count the sub-tab that opens instead.
@@ -5498,6 +5560,7 @@ function setView(name) {
     else if (state.rosterMode === 'waivers') showWaivers();
   }
   if (name === 'vault') initVaultView();
+  if (name === 'draft') initDraftView();
   if (name === 'activity' && typeof actOpen === 'function') actOpen();
   renderNav();
   setTimeout(maybePromptLayout, 600);
@@ -5527,7 +5590,6 @@ function wireNavigation() {
     const btn = e.target.closest('[data-section]');
     if (btn) openSection(NAV.tab, btn.dataset.section);
   };
-  $('#home-score').onclick = () => setView('matchup');
 }
 
 /* ----------------------- Boot ----------------------- */
@@ -6310,7 +6372,7 @@ function csBracketHTML(seeds, byes, results = null) {
     <div class="cs-bracket">
       <div class="cs-bk-col"><h5>Round 1</h5>
         ${b.round1.map((g) => { const w = won(g[0], g[1]); return `<div class="cs-bk-game">${tm(g[0], w)}${tm(g[1], w)}</div>`; }).join('')}
-        ${b.byes.length ? `<div class="cs-bk-byes">${b.byes.map((x) => tm(x)).join('')}<span class="cs-bk-bye-lbl">Byes</span></div>` : ''}
+        ${b.byes.length ? `<div class="cs-bk-byes"><span class="cs-bk-bye-lbl">Byes</span>${b.byes.map((x) => tm(x)).join('')}</div>` : ''}
       </div>
       <div class="cs-bk-col"><h5>Semifinals</h5>${semis.join('')}</div>
       ${final}
@@ -6354,7 +6416,9 @@ function renderClinchScenarios() {
   csCache.sig = sig;
   // Restore open/closed only when the card first appears, so a redraw never
   // folds it shut under the reader's thumb.
-  if (card.hidden) card.open = !!prefs.open;
+  // The finished bracket starts open; clinch math starts closed.
+  card.dataset.pref = final ? 'openFinal' : 'open';
+  if (card.hidden) card.open = final ? prefs.openFinal !== false : !!prefs.open;
   card.hidden = false;
 
   const order = state.teams.map((t) => t.id); // current seed order
@@ -6415,7 +6479,7 @@ function renderClinchScenarios() {
 function wireClinchCard() {
   const card = $('#clinch-card');
   if (!card) return;
-  card.addEventListener('toggle', () => writeCsPrefs({ open: card.open }));
+  card.addEventListener('toggle', () => writeCsPrefs({ [card.dataset.pref || 'open']: card.open }));
   $('#clinch-content').addEventListener('click', (e) => {
     const t = e.target.closest('[data-cs-tab]');
     if (t) { writeCsPrefs({ tab: t.dataset.csTab }); renderClinchScenarios(); return; }
@@ -7884,7 +7948,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.48.0';
+const BUILD_ID = '1.49.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

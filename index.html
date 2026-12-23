@@ -16,13 +16,13 @@
   <!-- ?v= must match version.json on every release. A new page then can't pick
        up last release's CSS/JS from the browser's HTTP cache (GitHub Pages
        caches files ~10 min), which used to mix old and new code. -->
-  <link rel="stylesheet" href="styles.css?v=1.48.0" />
-  <link rel="stylesheet" href="compact.css?v=1.48.0" />
-  <link rel="stylesheet" href="simple.css?v=1.48.0" />
-  <link rel="stylesheet" href="edge.css?v=1.48.0" />
-  <link rel="stylesheet" href="wrapped.css?v=1.48.0" />
+  <link rel="stylesheet" href="styles.css?v=1.49.0" />
+  <link rel="stylesheet" href="compact.css?v=1.49.0" />
+  <link rel="stylesheet" href="simple.css?v=1.49.0" />
+  <link rel="stylesheet" href="edge.css?v=1.49.0" />
+  <link rel="stylesheet" href="wrapped.css?v=1.49.0" />
   <!-- Chart.js 4.4.1, served from this repo so charts work offline and inside a native app shell. -->
-  <script src="vendor/chart.umd.js?v=1.48.0"></script>
+  <script src="vendor/chart.umd.js?v=1.49.0"></script>
 </head>
 <body>
   <!-- Top ambient light bar — color pulses to active tab accent -->
@@ -54,8 +54,8 @@
         <!-- Offers to answer, lineup problems. Empty when nothing needs you (app.js renderTodos) -->
         <section id="home-todos" aria-label="Needs you" hidden></section>
 
-        <!-- Your score at a glance; opens Matchup (app.js renderHomeScore) -->
-        <button type="button" class="home-score" id="home-score" hidden></button>
+        <!-- Your matchup: tap for lineups, or full screen (app.js renderHomeScore) -->
+        <div class="home-score" id="home-score" role="group" aria-label="Your matchup" hidden></div>
 
         <!-- Season Wrapped: shows once the regular season is over (wrapped.js) -->
         <button type="button" class="wrapped-card" id="wrapped-card" hidden></button>
@@ -100,9 +100,18 @@
           <div class="cs-body" id="clinch-content"></div>
         </details>
 
+        <!-- Best offense, season high, top score, hot streak (app.js renderLeagueLeaders) -->
+        <section class="st-leaders" id="st-leaders" aria-label="League leaders" hidden></section>
+
         <section class="st-board" aria-label="Leaderboard">
           <h3 class="split-h">Leaderboard</h3>
           <div id="standings-content"></div>
+        </section>
+
+        <!-- Every game this week, tap for lineups (app.js renderScores) -->
+        <section class="st-games" aria-label="This week's games">
+          <h3 class="split-h">This Week</h3>
+          <div id="standings-games"></div>
         </section>
 
         <!-- Schedule Luck scatter plot: PF (x) vs PA (y) with median quadrants -->
@@ -265,12 +274,40 @@
       </div>
     </section>
 
-    <!-- Vault View: 6 sub-tabs (Records, Draft, Team Value, Managers, Players, Rivalry). Nothing sits outside the sub-tabs. -->
+    <!-- Draft View: future picks board, then every past draft (app.js initDraftView) -->
+    <section class="view" id="view-draft">
+      <h3 class="split-h">Draft Board</h3>
+        <div class="segmented" id="board-year-toggle">
+          <button data-year="2027" class="seg-btn active">2027</button>
+          <button data-year="2028" class="seg-btn">2028</button>
+          <button data-year="2029" class="seg-btn">2029</button>
+        </div>
+        <div class="draft-board-wrap">
+          <div class="draft-board" id="draft-board"></div>
+        </div>
+        <div class="board-legend">
+          <span><span class="dot dot-original"></span>Original</span>
+          <span><span class="dot dot-traded"></span>Traded</span>
+        </div>
+      
+
+        <!-- Draft Time Machine -->
+        <h3 class="split-h">Past Drafts</h3>
+        <div class="segmented" id="tm-year-toggle"></div>
+        <div class="card chart-card" id="steals-busts-card">
+          <h2>Steals &amp; Busts</h2>
+          <p class="chart-sub">X = Overall pick · Y = Season fantasy points. Lower-left = early bust, upper-right = late steal.</p>
+          <div class="chart-wrap"><canvas id="steals-chart"></canvas></div>
+        </div>
+        <div id="timemachine-content"></div>
+      
+      </section>
+
+    <!-- Vault View: 5 sub-tabs (Records, Team Value, Managers, Players, Rivalry). Nothing sits outside the sub-tabs. -->
     <section class="view" id="view-vault">
       <div class="vault-subnav-fade">
         <div class="segmented vault-subnav" id="vault-subnav">
-          <button data-sub="records" class="seg-btn">Records</button>
-          <button data-sub="board" class="seg-btn active">Draft</button>
+          <button data-sub="records" class="seg-btn active">Records</button>
           <button data-sub="teamvalue" class="seg-btn">Team Value</button>
           <button data-sub="managers" class="seg-btn">Managers</button>
           <button data-sub="playerindex" class="seg-btn">Players</button>
@@ -317,33 +354,6 @@
           </div>
         </div>
       </div>
-      </div>
-
-      <!-- Sub: Draft (Draft Board, then Draft Time Machine) -->
-      <div class="vault-section" id="vault-board">
-        <div class="segmented" id="board-year-toggle">
-          <button data-year="2027" class="seg-btn active">2027</button>
-          <button data-year="2028" class="seg-btn">2028</button>
-          <button data-year="2029" class="seg-btn">2029</button>
-        </div>
-        <div class="draft-board-wrap">
-          <div class="draft-board" id="draft-board"></div>
-        </div>
-        <div class="board-legend">
-          <span><span class="dot dot-original"></span>Original</span>
-          <span><span class="dot dot-traded"></span>Traded</span>
-        </div>
-      
-
-        <!-- Draft Time Machine -->
-        <div class="segmented" id="tm-year-toggle"></div>
-        <div class="card chart-card" id="steals-busts-card">
-          <h2>Steals &amp; Busts</h2>
-          <p class="chart-sub">X = Overall pick · Y = Season fantasy points. Lower-left = early bust, upper-right = late steal.</p>
-          <div class="chart-wrap"><canvas id="steals-chart"></canvas></div>
-        </div>
-        <div id="timemachine-content"></div>
-      
       </div>
 
       <!-- Sub: Team Value (trade-calc.js) -->
@@ -698,31 +708,31 @@
   <div class="toast" id="toast"></div>
 
   <!-- This league's own settings; everything after it can read LEAGUE -->
-  <script src="league.js?v=1.48.0"></script>
-  <script src="usage-engine.js?v=1.48.0"></script>
-  <script src="usage.js?v=1.48.0"></script>
-  <script src="vault-engine.js?v=1.48.0"></script>
-  <script src="select.js?v=1.48.0"></script>
-  <script src="playoff-engine.js?v=1.48.0"></script>
-  <script src="td-engine.js?v=1.48.0"></script>
-  <script src="story-engine.js?v=1.48.0"></script>
-  <script src="update-check.js?v=1.48.0"></script>
-  <script src="app.js?v=1.48.0"></script>
-  <script src="td-luck.js?v=1.48.0"></script>
-  <script src="trade-engine.js?v=1.48.0"></script>
-  <script src="trade-calc.js?v=1.48.0"></script>
-  <script src="research-engine.js?v=1.48.0"></script>
-  <script src="research.js?v=1.48.0"></script>
+  <script src="league.js?v=1.49.0"></script>
+  <script src="usage-engine.js?v=1.49.0"></script>
+  <script src="usage.js?v=1.49.0"></script>
+  <script src="vault-engine.js?v=1.49.0"></script>
+  <script src="select.js?v=1.49.0"></script>
+  <script src="playoff-engine.js?v=1.49.0"></script>
+  <script src="td-engine.js?v=1.49.0"></script>
+  <script src="story-engine.js?v=1.49.0"></script>
+  <script src="update-check.js?v=1.49.0"></script>
+  <script src="app.js?v=1.49.0"></script>
+  <script src="td-luck.js?v=1.49.0"></script>
+  <script src="trade-engine.js?v=1.49.0"></script>
+  <script src="trade-calc.js?v=1.49.0"></script>
+  <script src="research-engine.js?v=1.49.0"></script>
+  <script src="research.js?v=1.49.0"></script>
   <!-- Research > Edge modules: each file registers itself with rsEdgeRegister (research.js) -->
-  <script src="edge-gap.js?v=1.48.0"></script>
-  <script src="edge-risers.js?v=1.48.0"></script>
-  <script src="edge-leverage.js?v=1.48.0"></script>
-  <script src="activity-engine.js?v=1.48.0"></script>
-  <script src="social.js?v=1.48.0"></script>
-  <script src="push-engine.js?v=1.48.0"></script>
-  <script src="push.js?v=1.48.0"></script>
-  <script src="simple.js?v=1.48.0"></script>
-  <script src="wrapped-engine.js?v=1.48.0"></script>
-  <script src="wrapped.js?v=1.48.0"></script>
+  <script src="edge-gap.js?v=1.49.0"></script>
+  <script src="edge-risers.js?v=1.49.0"></script>
+  <script src="edge-leverage.js?v=1.49.0"></script>
+  <script src="activity-engine.js?v=1.49.0"></script>
+  <script src="social.js?v=1.49.0"></script>
+  <script src="push-engine.js?v=1.49.0"></script>
+  <script src="push.js?v=1.49.0"></script>
+  <script src="simple.js?v=1.49.0"></script>
+  <script src="wrapped-engine.js?v=1.49.0"></script>
+  <script src="wrapped.js?v=1.49.0"></script>
 </body>
 </html>

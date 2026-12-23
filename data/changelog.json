@@ -1,6 +1,18 @@
 {
  "entries": [
   {
+   "version": "1.49.0",
+   "title": "✨ The Glow Is Back",
+   "date": "2026-12-23T14:31:50-05:00",
+   "notes": [
+    "✨ Cards, panels and glows are back in Compact and Classic. The flat look is gone.",
+    "🏈 Tap your matchup on Home to open the lineups right there, or go full screen.",
+    "📋 The Draft Board has its own section under League. No more digging through the Vault.",
+    "🏆 Standings now has the bracket, league leaders and every game this week.",
+    "💜 My Team is pink again, like Rosters was."
+   ]
+  },
+  {
    "version": "1.48.0",
    "title": "🏠 A New Home",
    "date": "2026-12-23T13:58:55-05:00",

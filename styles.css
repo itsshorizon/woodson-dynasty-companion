@@ -119,16 +119,16 @@ body[data-tab="trades"] {
   --tab-fg: #2a0d00;
 }
 body[data-tab="team"] {
+  --tab-accent: #d946ef; --tab-accent-rgb: 217, 70, 239;
+  --tab-glow: rgba(217,70,239,0.28);
+  --tab-bloom: rgba(217,70,239,0.55);
+  --tab-fg: #210032;
+}
+body[data-tab="matchup"] {
   --tab-accent: #2ecc71; --tab-accent-rgb: 46, 204, 113;
   --tab-glow: rgba(46,204,113,0.22);
   --tab-bloom: rgba(46,204,113,0.48);
   --tab-fg: #062014;
-}
-body[data-tab="matchup"] {
-  --tab-accent: #ff4d9d; --tab-accent-rgb: 255, 77, 157;
-  --tab-glow: rgba(255,77,157,0.22);
-  --tab-bloom: rgba(255,77,157,0.48);
-  --tab-fg: #2a0016;
 }
 body[data-tab="league"] {
   --tab-accent: #f1c40f; --tab-accent-rgb: 241, 196, 15;
@@ -1492,6 +1492,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
   }
   .standings-layout > .cs-card, .home-layout > * { grid-column: 1 / -1; }
   .home-layout > .home-score, .home-layout > .wrapped-card { grid-column: auto; align-self: stretch; }
+  .home-layout > .home-score.expanded, .home-layout:has(> .home-score.expanded) > .wrapped-card,
   .home-layout:has(> .wrapped-card[hidden]) > .home-score, .home-layout:has(> .home-score[hidden]) > .wrapped-card { grid-column: 1 / -1; }
   /* Stays in view beside the (longer) leaderboard while scrolling. */
   /* Higher specificity than .card's own position: relative. */
@@ -5951,25 +5952,8 @@ html.mfs-open .modal-overlay { z-index: 450; }
 .tv-tradeoff-half i.down { background: var(--tv-fleece); }
 .tv-tradeoff-ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-mute); }
 
-/* ---------- Beta 1.38: one box per thing ----------
- * A border is for one object you act on: a matchup, a trade, a deal.
- * Sections are a heading and their content on the page, and the parts of an
- * object are split with hairlines. Nothing boxed sits inside another box.
- * Simple layout keeps its own look. */
-html:not([data-density="simple"]) #app .card:not(.tb-bar):not(.act-compose) {
-  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin-bottom: 28px;
-}
-html:not([data-density="simple"]) #app .card:not(.tb-bar):not(.act-compose)::before { display: none; }
-html:not([data-density="simple"]) #app .card > h2 {
-  font-size: 19px; font-weight: 900; text-transform: none; letter-spacing: -0.01em; margin: 0 0 10px;
-}
-html:not([data-density="simple"]) #app #trade-interest.card { padding: 0; }
-
-/* Research sections open up the same way */
-html:not([data-density="simple"]) .rs-card { background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 28px; }
-html:not([data-density="simple"]) .rs-card .myteam-section-header { margin: 0 0 10px; }
-html:not([data-density="simple"]) .rs-card .myteam-section-header h3 { font-size: 17px; text-transform: none; letter-spacing: -0.01em; }
-
+/* ---------- Trades and briefing ----------
+ * The parts inside a trade are split by hairlines, not boxed again. */
 /* A plan or move is a heading with a colored rule; its deals are the boxes */
 html:not([data-density="simple"]) .rs-move {
   background: none; border-width: 0 0 0 3px; border-radius: 0; box-shadow: none; padding: 2px 0 2px 14px; margin-bottom: 26px;
@@ -6005,62 +5989,14 @@ html:not([data-density="simple"]) .rs-path.rec { box-shadow: none; }
 .rs-brief-note { margin-top: 18px; }
 .rs-brief-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* ---------- Beta 1.39: no outlines ----------
- * Three kinds of surface, and nothing else:
- *   lists     rows on the page, split by a hairline
- *   objects   one soft fill (a trade, a deal, a matchup, a post), no border, no glow
- *   controls  tabs are text with an underline; chips and fields are soft fills
- * Color is kept for meaning: the fairness stripe, position stripe, active tab.
- * Simple layout keeps its own look. */
-
-/* Lists */
-html:not([data-density="simple"]) :is(.player-row, .standings-row, .draft-detail-row) {
-  background: none; border-top: 0; border-right: 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none;
-}
-html:not([data-density="simple"]) .standings-row { border-left: 0; }
-
-/* Objects */
-html:not([data-density="simple"]) :is(.tv-finder-item, .tv-meter, .tv-feed-item, .trade-card, .trade-side, .matchup, .act-item, .front-page, .tb-bar, .draft-summary-card, .tv-must, .tv-impact, .act-compose) {
-  background: var(--bg-elev); border-top: 0; border-right: 0; border-bottom: 0; box-shadow: none;
-}
-html:not([data-density="simple"]) :is(.tv-feed-item, .trade-card, .trade-side, .matchup, .act-item, .front-page, .tb-bar, .draft-summary-card, .tv-must, .tv-impact, .act-compose) { border-left: 0; }
-html:not([data-density="simple"]) .matchup.mine { border-left: 3px solid var(--tab-accent); }
-html:not([data-density="simple"]) .draft-summary-card.active { background: var(--bg-elev-2); box-shadow: inset 0 -2px 0 var(--tab-accent); }
-html:not([data-density="simple"]) .tb-bar::before, html:not([data-density="simple"]) .act-compose::before { display: none; }
-/* Parts of an object stay flat (restated: the rule above would refill them) */
+/* Parts of a trade stay flat inside its card */
 html:not([data-density="simple"]) .tv-analysis .tv-meter,
 html:not([data-density="simple"]) .act-item .tv-feed-item,
 html:not([data-density="simple"]) .tv-finder-item .tv-impact,
-html:not([data-density="simple"]) .tv-meter .tv-impact { background: none; border: 0; padding-left: 0; padding-right: 0; }
+html:not([data-density="simple"]) .tv-meter .tv-impact { background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
 html:not([data-density="simple"]) .tv-meter .tv-impact { border-top: 1px solid var(--border); border-radius: 0; margin-top: 12px; padding-top: 10px; }
-html:not([data-density="simple"]) .trade-side .trade-side { background: none; }
+html:not([data-density="simple"]) .trade-side .trade-side { background: none; border: 0; box-shadow: none; }
 
-/* Stat tiles become plain numbers */
-html:not([data-density="simple"]) .rs-stat { background: none; padding: 0; border-radius: 0; }
-html:not([data-density="simple"]) .rs-stats { gap: 16px 12px; }
-html:not([data-density="simple"]) .rs-stat-val { font-size: 22px; }
-
-/* Tabs: text with an underline */
-html:not([data-density="simple"]) .segmented {
-  background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 0; gap: 2px;
-}
-html:not([data-density="simple"]) .seg-btn {
-  background: none; border-radius: 0; box-shadow: none; color: var(--text-mute);
-  border-bottom: 2px solid transparent; margin-bottom: -1px; padding-top: 10px; padding-bottom: 10px;
-}
-html:not([data-density="simple"]) .seg-btn.active { background: none; box-shadow: none; color: var(--tab-accent); border-bottom-color: var(--tab-accent); }
-
-/* Chips, tags and fields: soft fill, no outline. :where() keeps this weaker
- * than each chip's own "on" / colored variants. */
-html:not([data-density="simple"]) :where(.tv-filter, .wv-chip, .act-filter, .team-pill, .tv-badge, .rs-mkt-score, .pos-rank, .tv-flag, .count,
-  .player-action, .pick-chip, .wp-chip, .rx-add, .power-rank, .storyline-badge, .search-input, .fs-trigger, .theme-toggle, .header-meta) {
-  border-color: transparent; background-color: var(--bg-elev-2); box-shadow: none;
-}
-html:not([data-density="simple"]) :where(.tv-filter.on, .act-filter.active, .team-pill.active) { border-color: transparent; }
-html:not([data-density="simple"]) .header-meta { color: var(--text-dim); }
-/* Per-tab themes paint the active tab as a filled block: the underline replaces it. */
-html:not([data-density="simple"]) .segmented .seg-btn.active { background: none !important; box-shadow: none !important; color: var(--tab-accent) !important; }
-html:not([data-density="simple"]) .seg-btn.active { background: none !important; box-shadow: none !important; color: var(--tab-accent) !important; border-bottom: 2px solid var(--tab-accent); }
 /* ===========================================================
  * Clinch Scenarios (Beta 1.36) — under the Front Page on Standings.
  * =========================================================== */
@@ -6343,8 +6279,18 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 .home-todo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text-dim); }
 .home-todo-text b { font-size: 16px; font-weight: 900; color: var(--text); }
 .home-go { font-size: 22px; line-height: 1; color: var(--text-mute); }
-.home-score { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px 16px; }
-.home-score:focus-visible, .home-todo:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.home-score { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px 16px; cursor: default; }
+html .home-score .matchup-head.hs-head { display: flex; flex-direction: column; gap: inherit; padding: 0; }
+.hs-actions { display: flex; gap: 8px; }
+.home-score .hs-btn {
+  flex: 1; min-height: 44px; margin: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: rgba(var(--tab-accent-rgb), .1); color: var(--text);
+  font: 800 13px/1 var(--font); text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.home-score .chev { transition: transform .2s; }
+.home-score.expanded .chev { transform: rotate(180deg); }
+.home-score .matchup-detail .fs-btn { display: none; }
+.home-score .hs-btn:focus-visible, .home-todo:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .hs-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-dim); }
 .hs-line { margin-left: auto; color: var(--text); }
 .hs-team { display: flex; align-items: center; gap: 10px; }
@@ -6357,5 +6303,60 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 @media (min-width: 1000px) {
   .section-bar { width: 100%; max-width: 1100px; margin: 0 auto; padding-left: 16px; -webkit-mask-image: none; mask-image: none; }
 }
-/* On Home the poll is a card like its neighbors, not a flat section. */
-html:not([data-density="none"]) #app .home-layout > .card.poll-card { margin: 0; padding: 16px; border: 1px solid var(--border); border-left: 3px solid var(--tab-accent); border-radius: var(--radius); background: var(--bg-elev); }
+
+/* ---------- Depth (1.49) ----------
+ * Home, the section bar and the briefing match the rest of the app: panels
+ * with a lit top edge, a colored rim, and a glow on what matters most. */
+html:not([data-density="simple"]) .home-score {
+  border: 1.5px solid var(--tab-accent);
+  background: linear-gradient(160deg, rgba(var(--tab-accent-rgb), .2), rgba(37, 99, 255, .12) 55%, transparent), var(--bg-elev);
+  box-shadow: 0 0 20px var(--tab-glow), 0 8px 20px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+html:not([data-density="simple"]) .home-todo {
+  background: linear-gradient(160deg, rgba(var(--tab-accent-rgb), .16), transparent 60%), var(--bg-elev);
+  box-shadow: 0 0 14px var(--tab-glow), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html:not([data-density="simple"]) .lineup-card { box-shadow: 0 0 18px rgba(255, 77, 109, .22), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.hs-bar { display: block; }
+.hs-bar .wp-bar { height: 5px; }
+html:not([data-density="simple"]) .sec-btn { background: linear-gradient(180deg, var(--bg-elev-2), var(--bg-elev)); border: 1px solid var(--border); }
+html:not([data-density="simple"]) .sec-btn.on { background: var(--tab-accent); border-color: var(--tab-accent); box-shadow: 0 0 16px var(--tab-glow), 2px 2px 0 var(--blue); }
+
+/* Panels catch light along the top edge */
+html:not([data-density="simple"]) :is(.card, .rs-card, .trade-card, .tv-feed-item, .tv-finder-item, .act-item, .rs-brief-sec, .rs-brief-hero) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .045), transparent 90px);
+}
+
+/* Briefing: a hero, then one panel per section */
+html:not([data-density="simple"]) .rs-brief-hero, html:not([data-density="simple"]) .rs-brief-sec {
+  background-color: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+}
+html:not([data-density="simple"]) .rs-brief-hero {
+  border-color: var(--tab-accent); box-shadow: 0 0 16px var(--tab-glow);
+  background-image: linear-gradient(160deg, rgba(var(--tab-accent-rgb), .16), transparent 60%);
+}
+html:not([data-density="simple"]) .rs-brief-sec { margin-top: 12px; padding-bottom: 4px; }
+html:not([data-density="simple"]) .rs-brief-odds { border-bottom: 0; padding-bottom: 0; }
+.poll-card::before { display: none; }
+
+/* ---------- Standings: leaders, my row, this week ---------- */
+.st-leaders[hidden], .st-games[hidden] { display: none; }
+.stl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stl-tile {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: linear-gradient(160deg, rgba(var(--tab-accent-rgb), .13), transparent 60%), var(--bg-elev);
+}
+.stl-tile b { font-size: 24px; font-weight: 900; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.stl-label { font-size: 12px; font-weight: 800; color: var(--text-dim); }
+.stl-team { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 700; }
+.stl-team > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stl-tile small { font-size: 12px; color: var(--text-mute); }
+.standings-row.mine { background-image: linear-gradient(90deg, rgba(var(--tab-accent-rgb), .2), transparent 75%); }
+#view-draft .draft-board-wrap { margin-top: 10px; }
+#view-draft .split-h:not(:first-child) { margin-top: 26px; }
+@media (min-width: 1000px) {
+  .stl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .standings-layout > .st-leaders, .standings-layout > .st-games { grid-column: 1 / -1; }
+  .standings-layout > .st-games { order: 1; }
+}
+.cs-bk-byes .cs-bk-bye-lbl { position: static; display: block; margin: 0; padding: 4px 8px 2px; }

@@ -1,12 +1,11 @@
 {
-  "version": "1.48.0",
-  "title": "🏠 A New Home",
+  "version": "1.49.0",
+  "title": "✨ The Glow Is Back",
   "notes": [
-    "🏠 The app opens on Home: anything that needs you, your score, the newsletter and your weekly briefing.",
-    "🧭 Five tabs instead of six: Home, Matchup, My Team, Trades and League. Tap a section at the top to move around inside a tab.",
-    "🏈 Waivers, Outlook, Plan, Watch and News are under My Team. Market and Edge are under Trades. Standings, Activity and the Vault are under League.",
-    "👓 Simple layout gets the same five tabs, with Activity and the Vault included.",
-    "📦 Nothing was removed. It all just has a better spot.",
-    "📊 The app counts which screens get used, by team, never what you write. You can turn that off in Settings."
+    "✨ Cards, panels and glows are back in Compact and Classic. The flat look is gone.",
+    "🏈 Tap your matchup on Home to open the lineups right there, or go full screen.",
+    "📋 The Draft Board has its own section under League. No more digging through the Vault.",
+    "🏆 Standings now has the bracket, league leaders and every game this week.",
+    "💜 My Team is pink again, like Rosters was."
   ]
 }
