@@ -1642,6 +1642,7 @@ function renderMatchupFs() {
 }
 
 async function openMatchupFs(key) {
+  track('action', 'game_flow');
   const m = findMatchup(key);
   if (!m) return;
   state.fsKey = key;
@@ -2503,6 +2504,7 @@ const TRADE_TAB_KEY = 'tradeTab';
 function tradeTab(name) {
   if (!TRADE_TABS.includes(name)) name = 'offers';
   state.tradeTab = name;
+  if (document.body.dataset.theme === 'trades') track('screen', `trades-${name}`);
   try { localStorage.setItem(TRADE_TAB_KEY, name); } catch (err) { /* storage blocked */ }
   $$('#trade-subnav [data-ts]').forEach((b) => b.classList.toggle('active', b.dataset.ts === name));
   $$('#view-trades .trade-pane').forEach((pane) => { pane.hidden = pane.dataset.pane !== name; });
@@ -2772,6 +2774,7 @@ async function sendTradeProposal(a, b) {
 
   try {
     await postTrade(trade);
+    track('action', 'offer_sent');
     toast('Trade submitted', 'success');
     // Beta 1.4: fire the native share sheet automatically (falls back to sms:).
     // Runs right after the success toast so the user is still inside the tap gesture chain.
@@ -2918,6 +2921,7 @@ async function handleTradeAction(trade, action, btn) {
         paletteForTrade(teamByName(trade.teamProposing)?.id || 1, teamByName(trade.teamReceiving)?.id || 2));
     }
     await updateTradeStatus(trade.tradeId, newStatus);
+    track('action', `offer_${action}`);
     toast(toastMap[action], 'success');
     if (action === 'accept') { showAcceptedBanner(trade); await applyTradeToDraftPicks(trade); }
     await loadPendingTrades();
@@ -3639,6 +3643,7 @@ function vaultSubNormalize(id) {
 
 function renderVaultSubview() {
   state.vaultSubview = vaultSubNormalize(state.vaultSubview);
+  track('screen', `vault-${state.vaultSubview}`);
   // Make sure the visible section and active button match state (covers restored/legacy ids).
   VAULT_SUBS.forEach((s) => { const el = $(`#vault-${s}`); if (el) el.hidden = (s !== state.vaultSubview); });
   $$('#vault-subnav .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.sub === state.vaultSubview));
@@ -4622,6 +4627,7 @@ function showTeamPicker() {
     modal.hidden = true;
     if ($('#view-myteam').classList.contains('active')) renderMyTeam();
     if ($('#view-trades').classList.contains('active')) setView('trades');
+    renderPollCard();
     setTimeout(maybePromptLayout, 400);
   };
   modal.hidden = false;
@@ -5090,6 +5096,8 @@ function initDensity() {
       const opt = e.target.closest('[data-density-opt]');
       if (opt) { setDensity(opt.dataset.densityOpt); renderDisplaySheet(); return; }
       const th = e.target.closest('[data-theme-opt]');
+      const share = e.target.closest('[data-usage-switch]');
+      if (share) { usageSet(share.checked); return; }
       if (th) { setTheme(th.dataset.themeOpt); renderDisplaySheet(); return; }
       if (e.target.closest('[data-display-team]')) { close(); showTeamPicker(); return; }
       if (e.target.closest('[data-open-patch-notes]')) { close(); return; } // the document handler opens them
@@ -5154,6 +5162,9 @@ function renderDisplaySheet() {
       <button type="button" class="btn-ghost" data-settings="press">📰 Press Room</button>
       <button type="button" class="btn-ghost" data-settings="docs">📚 Docs</button>
     </div>` : ''}
+    <div class="ds-h">Privacy</div>
+    <label class="push-row ds-usage"><div class="push-label">Count how I use the app<small>Which screens and buttons, by team. Never what you write. <a href="privacy.html" target="_blank" rel="noopener">Details</a></small></div>
+      <input type="checkbox" class="push-switch" data-usage-switch ${usageOn() ? 'checked' : ''}></label>
     <div class="ds-h">About</div>
     <button type="button" class="patch-notes-btn" data-open-patch-notes>📜 Patch Notes · Beta ${escapeHtml(BUILD_ID)}</button>
     <button type="button" class="btn-primary ds-done" data-display-done>Done</button>`;
@@ -5243,6 +5254,8 @@ function setView(name) {
       [_arcChart, _stealsChart, _alltimeLuckChart, _volatilityChart, _allplayChart, _dnaChart, _posChart].forEach((c) => c && c.resize && c.resize());
     }
   }, 580);
+  // Trades, Research and the Vault count the sub-tab that opens instead.
+  if (!['trades', 'myteam', 'vault'].includes(name)) track('screen', name);
   if (name === 'trades') {
     enterTradeTabs();
     // Beta 1.5: refresh the identity lock on every tab entry so team switches propagate instantly
@@ -5284,6 +5297,7 @@ function openDeepLinkView() {
   const params = new URLSearchParams(location.search);
   const view = params.get('view');
   if (!view) return;
+  track('push');
   if (VIEW_ORDER.includes(view) && view !== 'standings') setView(view);
   params.delete('view');
   history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
@@ -5360,6 +5374,8 @@ function standingsSignature() {
 async function boot() {
   checkForAppUpdates(); // not awaited; early, so a stale page reloads before it fills in
   loadMyTeamId();
+  track('open');
+  track('screen', 'standings');
   initTheme();
   initDensity();
   wireNavigation();
@@ -5390,6 +5406,7 @@ async function boot() {
     renderScores();
     renderClinchScenarios();
     if (typeof renderWrappedCard === 'function') renderWrappedCard();
+    renderPollCard();
     renderScheduleLuckChart();
     state.standingsSig = standingsSignature();
     state.scoresSig = scoresSignature();
@@ -5824,7 +5841,10 @@ function renderFrontPage(rows) {
 
   el.querySelector('.fp-collapse').onclick = () => setMode(mode === 'collapsed' ? 'preview' : 'collapsed');
   el.querySelector('.fp-headline').onclick = () => { if (mode === 'collapsed') setMode('preview'); };
-  el.querySelector('[data-fp="more"]').onclick = () => setMode(mode === 'expanded' ? 'preview' : 'expanded');
+  el.querySelector('[data-fp="more"]').onclick = () => {
+    if (mode !== 'expanded') track('action', 'newsletter_read');
+    setMode(mode === 'expanded' ? 'preview' : 'expanded');
+  };
   el.querySelector('[data-fp="archive"]').onclick = () => openNewsletterArchive(rows);
 }
 
@@ -6669,6 +6689,7 @@ function profilePhotoHTML(player) {
 }
 
 function openPlayerProfile(playerId) {
+  track('action', 'player_card');
   const player = findPlayerAnywhere(playerId);
   if (!player) { toast('Player not in any roster', 'error'); return; }
   const owner = ownerTeamOf(playerId);
@@ -7644,7 +7665,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.44.0';
+const BUILD_ID = '1.45.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

@@ -1,8 +1,9 @@
 {
-  "version": "1.44.0",
-  "title": "🔕 Quieter Updates",
+  "version": "1.45.0",
+  "title": "🗳️ You Get a Say",
   "notes": [
-    "🔕 The full-screen update pop-up is gone. New versions load on their own, and a small banner tells you once.",
-    "⚡ No more flicker: the app no longer reloads itself right after opening when there's an update."
+    "🗳️ Quick poll: three questions about what you use and what gets in your way.",
+    "📊 The app now counts which screens and buttons get used, by team, so we improve the right things. It never records what you write.",
+    "🔒 Don't want to be counted? Turn it off in Settings. The privacy page explains exactly what is saved."
   ]
 }

@@ -182,6 +182,7 @@ async function rxToggle(key, reactionId) {
   SOCIAL.reactions[key] = { ...(SOCIAL.reactions[key] || {}) };
   if (had) delete SOCIAL.reactions[key][field]; else SOCIAL.reactions[key][field] = Date.now();
   rxRefresh(key);
+  if (!had) track('action', 'reaction');
   if (!had && navigator.vibrate) navigator.vibrate(8);
   const ref = SOCIAL.db.collection('seasons').doc(String(CONFIG.SEASON))
     .collection('reactions').doc(ActivityEngine.targetDocId(key));
@@ -434,6 +435,7 @@ async function chatSend() {
     await SOCIAL.db.collection('seasons').doc(String(CONFIG.SEASON)).collection('chat').add({
       t: state.myTeamId, x: text, uid: SOCIAL.uid, at: socNow(), u: socNow(), d: false,
     });
+    track('action', 'chat');
     input.value = '';
     input.style.height = '';
   } catch (err) {

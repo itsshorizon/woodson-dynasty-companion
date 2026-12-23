@@ -342,6 +342,7 @@ async function openWrapped() {
   if (WR.open) return;
   if (state.myTeamId == null || !teamById(state.myTeamId)) { showTeamPicker(); return; }
   WR.open = true;
+  track('action', 'wrapped');
   if (!$('#wr-font')) document.head.insertAdjacentHTML('beforeend', `<link id="wr-font" rel="stylesheet" href="${WR_FONT}">`);
   const el = document.createElement('div');
   el.id = 'wrapped';

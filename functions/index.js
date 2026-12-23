@@ -4,6 +4,7 @@
  *   leaguePoll    every 5 minutes: trades, moves, injuries, lineups, late finals, Tuesday digest
  *   onChat        new league chat message
  *   onReaction    reaction added to something
+ *   usageReport   every morning: who used what, and poll answers (npm run usage)
  *   onEvent       app-written events: test push, trade offers and replies, newsletter
  *
  * Deploy: firebase deploy --only functions,firestore:rules (see README in firestore.rules header). */
@@ -15,6 +16,7 @@ const { defineSecret } = require('firebase-functions/params');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const send = require('./send');
 const jobs = require('./jobs');
+const { usageReport } = require('./usage');
 const E = require('./espn');
 const C = require('./config');
 
@@ -41,6 +43,10 @@ exports.leaguePoll = onSchedule({ ...opts, schedule: 'every 5 minutes', timeZone
   const ctx = {};
   await jobs.leaguePoll(db, ctx);
   await send.flushAll(db, ctx);
+});
+
+exports.usageReport = onSchedule({ schedule: 'every day 06:00', timeZone: C.TZ, retryCount: 1 }, async () => {
+  console.log(`USAGE_REPORT ${JSON.stringify(await usageReport(db))}`);
 });
 
 exports.onChat = onDocumentCreated({ ...opts, document: 'seasons/{season}/chat/{id}' }, async (event) => {

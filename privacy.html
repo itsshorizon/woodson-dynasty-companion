@@ -42,7 +42,7 @@
 <main>
   <a class="back" href="./">Back to the app</a>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: November 17, 2026</p>
+  <p class="updated">Last updated: December 23, 2026</p>
   <p>This is the privacy policy for the Woodson Clan Championship app. We wrote it in plain words. It describes what the app actually does.</p>
 
   <h2>Who this app is for</h2>
@@ -61,6 +61,8 @@
       <tr><td>Chat messages (text, your team, the time)</td><td>Google Firebase (Firestore)</td><td>League chat</td></tr>
       <tr><td>Reactions, and custom reactions (short text or a small image)</td><td>Google Firebase (Firestore)</td><td>League fun</td></tr>
       <tr><td>Notification settings: your device's push address, your team, your choices, time zone, quiet hours, and a device type of "ios", "android" or "desktop"</td><td>Google Firebase (Firestore)</td><td>To send you notifications</td></tr>
+      <tr><td>Usage counts: which screens and buttons are used and how many times each day, with your team, app version, layout and a device type of "ios", "android" or "desktop"</td><td>Google Firebase (Firestore), for up to one year</td><td>So the commissioner can see what is worth keeping, fixing or removing. You can turn this off.</td></tr>
+      <tr><td>Quick poll answers, any note you add, and your team</td><td>Google Firebase (Firestore)</td><td>To decide what to improve</td></tr>
       <tr><td>Short one-time notices (trade offers, replies, newsletter, test)</td><td>Google Firebase, then deleted after they are handled</td><td>To trigger a notification</td></tr>
     </tbody>
   </table>
@@ -76,6 +78,7 @@
     <li>A cached copy of recent chat and reactions.</li>
     <li>A log of odds the Research page has shown, and your best score in the mini game.</li>
     <li>App version information.</li>
+    <li>Usage counts waiting to be saved, and whether you answered the poll.</li>
   </ul>
   <p>The app also keeps a cache of its own files so it can load fast and work offline. You can clear all of this in your browser or device settings. Deleting the app does the same.</p>
   <p>The commissioner's Press Room asks for an Anthropic API key. The app keeps that key in memory only. It is not saved, and it is gone when the page closes.</p>
@@ -97,11 +100,16 @@
   <h2>What we do not do</h2>
   <ul>
     <li>No ads.</li>
-    <li>No analytics or tracking tools. We checked the app's code for them.</li>
+    <li>No outside analytics or advertising trackers. The app keeps its own simple usage counts, described below.</li>
     <li>We do not sell or share your data for marketing.</li>
     <li>We do not collect your location.</li>
   </ul>
   <p>One weak spot to know about: league data and chat are readable by anyone signed in to the app, and the shared sheet is not locked to individual people. Please do not post anything private in chat.</p>
+
+  <h2>Usage counts</h2>
+  <p>The app counts which screens you open and which main buttons you use, by team and by day. For example: "Vault, 3 times" or "sent a trade offer, once".</p>
+  <p>It never records what you type, what is in a trade or message, or anything you do outside the app. Only the commissioner can see the counts. They are not public and are not shared with anyone else.</p>
+  <p>To turn this off, open Settings (the gear at the top right) and switch off "Count how I use the app". That stops new counts from that device. To have earlier counts deleted, ask the commissioner.</p>
 
   <h2>Notifications</h2>
   <p>Notifications are optional. The app asks before it turns them on.</p>

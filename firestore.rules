@@ -101,6 +101,34 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
-    // push_state/* is server-only (Admin SDK skips rules), so no match here.
+    // Usage counts (usage.js): one doc per device per day, written only by that
+    // device. Write-only: the daily report reads them on the server.
+    match /usage/{id} {
+      allow create, update: if authed() && stamped()
+        && request.resource.data.keys().hasOnly(['uid', 't', 'day', 'o', 'n', 's', 'a', 'v', 'p', 'm', 'u'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.day is string && request.resource.data.day.matches('20[0-9]{2}-[0-9]{2}-[0-9]{2}')
+        && id == request.auth.uid + '_' + request.resource.data.day
+        && request.resource.data.t is int
+        && request.resource.data.o is int && request.resource.data.n is int
+        && request.resource.data.s is map && request.resource.data.s.size() <= 40
+        && request.resource.data.a is map && request.resource.data.a.size() <= 40
+        && request.resource.data.v is string && request.resource.data.v.size() <= 16
+        && request.resource.data.p in ['ios', 'android', 'desktop']
+        && request.resource.data.m in ['classic', 'compact', 'simple'];
+    }
+
+    // Quick poll answers (usage.js): one per device, changeable, not readable from the app.
+    match /polls/{poll}/votes/{id} {
+      allow create, update: if authed() && stamped()
+        && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 't', 'a', 'x', 'u'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.t is int
+        && request.resource.data.a is map && request.resource.data.a.size() <= 10
+        && request.resource.data.x is string && request.resource.data.x.size() <= 300;
+    }
+
+    // push_state/* and usage_reports/* are server-only (Admin SDK skips rules), so no match here.
   }
 }

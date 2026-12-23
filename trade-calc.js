@@ -1304,6 +1304,7 @@ function tcRenderShopFilters() {
 }
 
 function tcRunShop() {
+  track('action', 'shop');
   const my = myTeam();
   const out = $('#finder-results');
   if (!my) return;
@@ -1579,6 +1580,7 @@ function tcAssetChipHTML(a) {
 }
 
 function tcRunFinder() {
+  track('action', 'finder');
   const my = myTeam();
   const out = $('#finder-results');
   if (!my) return;

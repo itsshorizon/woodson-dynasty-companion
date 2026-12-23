@@ -1498,6 +1498,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "mine  mine"
+      "poll  poll"
       "story story"
       "clinch clinch"
       "wrapped wrapped"
@@ -6300,3 +6301,25 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 .tdl-how { margin-top: 12px; font-size: 13px; color: var(--text-dim); }
 .tdl-how summary { padding: 6px 0; font-weight: 700; cursor: pointer; }
 .tdl-how p { margin: 6px 0; line-height: 1.5; }
+
+/* ---------- Quick poll card (usage.js) ---------- */
+.poll-card { border-left: 3px solid var(--tab-accent); }
+.poll-card[hidden] { display: none; }
+.poll-head h3, .poll-q { margin: 0; font-size: 18px; font-weight: 900; line-height: 1.25; }
+.poll-head p, .poll-hint { margin: 4px 0 0; font-size: 13px; color: var(--text-dim); }
+.poll-step { font-size: 12px; font-weight: 800; color: var(--tab-accent); margin-bottom: 4px; }
+.poll-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.poll-opt {
+  min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 22px;
+  background: transparent; color: var(--text); font: 700 14px/1.2 var(--font); cursor: pointer;
+}
+.poll-opt.on { background: var(--tab-accent); border-color: var(--tab-accent); color: var(--tab-fg); }
+.poll-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.poll-note {
+  width: 100%; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: 500 16px/1.4 var(--font); resize: vertical;
+}
+.poll-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.poll-actions button { width: auto; min-width: 96px; min-height: 44px; margin: 0; }
+@media (min-width: 1000px) { .standings-layout > .poll-card { grid-area: poll; } }
+.ds-usage a { color: inherit; text-decoration: underline; }

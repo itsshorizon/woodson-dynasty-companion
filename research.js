@@ -263,6 +263,7 @@ function rsRenderBrief() {
 function rsShow() {
   $$('#research-subnav [data-rs]').forEach((b) => b.classList.toggle('active', b.dataset.rs === RS.sub));
   $$('#view-myteam .research-pane').forEach((p) => { p.hidden = p.dataset.pane !== RS.sub; });
+  track('screen', `research-${RS.sub}`);
   if (RS.sub === 'brief') rsRenderBrief();
   if (RS.sub === 'edge') rsRenderEdge();
   if (RS.sub === 'outlook') rsRenderOutlook();

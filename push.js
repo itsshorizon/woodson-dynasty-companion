@@ -290,6 +290,7 @@ function pushTeamChanged() {
 // A tapped notification while the app is already open: go to its tab.
 function pushOpenView(url) {
   try {
+    track('push');
     const view = new URL(url, location.href).searchParams.get('view');
     if (view && typeof VIEW_ORDER !== 'undefined' && VIEW_ORDER.includes(view)) setView(view);
   } catch (e) { /* bad url */ }

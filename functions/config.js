@@ -10,4 +10,6 @@ module.exports = {
   // private key lives in Secret Manager as VAPID_PRIVATE.
   VAPID_PUBLIC: 'BDNGj8-jCPQmpiKrCUrgUXb9IAP_EtH35yqJD6YIU_mlyxk09Khj-R0usLC7OF6FsFQPTXdkMdnA7sc7wnVH5Ps',
   TZ: 'America/New_York',
+  // Polls the daily usage report counts (LEAGUE.poll.id in league.js).
+  POLLS: ['app-2026-12'],
 };
