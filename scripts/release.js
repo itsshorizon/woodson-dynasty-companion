@@ -9,7 +9,7 @@
  * CACHE_NAME in sw.js and every ?v= in index.html. A missed one serves a mix
  * of old and new code, so nobody bumps them by hand any more.
  * After setting a version, edit "title" and "notes" in version.json: that is
- * the text the update prompt and Patch Notes show.
+ * the text Patch Notes shows.
  */
 const fs = require('fs');
 const path = require('path');
