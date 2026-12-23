@@ -1,6 +1,7 @@
 /* The scheduled work behind push notifications. index.js wires these to
  * Cloud Scheduler and Firestore triggers. All state lives in push_state/*. */
 const P = require('./lib/push-engine');
+const LEAGUE = require('./lib/league');
 const A = require('./lib/activity-engine');
 const E = require('./espn');
 const C = require('./config');
@@ -188,6 +189,7 @@ async function checkLineups(db, ctx, m, box, games, now) {
       cats: ['lineup'], title: '⚠️ Check your lineup',
       body: `${issues.map((i) => `${short(i.name)} is ${i.why}`).join(', ')}. Kickoff in about ${mins} min.`,
       tag: `lineup-${m.week}`, url: './?view=rosters',
+      actions: [{ action: 'fix', title: 'Fix on ESPN', url: LEAGUE.links.lineup(C.SEASON, team) }],
     }, { teams: [Number(team)] });
   }
   await ref.set(st);

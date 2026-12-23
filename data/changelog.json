@@ -1,6 +1,17 @@
 {
  "entries": [
   {
+   "version": "1.47.0",
+   "title": "🔧 Fix It on ESPN",
+   "date": "2026-12-23T13:53:35-05:00",
+   "notes": [
+    "🔧 Someone in your lineup out, on bye or projected for zero? Your roster page now says so, with a button straight to your ESPN lineup.",
+    "🔔 On Android, lineup alerts have a Fix on ESPN button right on the notification.",
+    "📋 Nothing wrong? There's still a quick Set Lineup link on your roster.",
+    "📊 Also new: the app counts which screens get used, by team, so we improve the right things. Never what you write. Turn it off in Settings."
+   ]
+  },
+  {
    "version": "1.46.0",
    "title": "🏛️ The Vault, Fixed",
    "date": "2026-12-23T13:52:06-05:00",

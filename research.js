@@ -768,7 +768,7 @@ function rsMoveHTML(mv, team, myWindow, dealStart) {
   let extra = '';
   if (mv.kind === 'waiver') {
     const p = findPlayerAnywhere(mv.add);
-    extra = p ? `<div class="rs-move-player">${renderPlayerRow(p, null, 'waiver')}</div><a class="rs-link" href="${ESPN_ADD_URL}" target="_blank" rel="noopener">Claim on ESPN ↗</a>` : '';
+    extra = p ? `<div class="rs-move-player">${renderPlayerRow(p, null, 'waiver')}</div><a class="rs-link" href="${ESPN_ADD_URL}" data-track="claim_espn" target="_blank" rel="noopener">Claim on ESPN ↗</a>` : '';
   } else if (deals.length) {
     extra = `<div class="rs-move-deals">${deals.map((d, i) => tcFinderItemHTML(d, dealStart + i, team, myWindow)).join('')}</div>`;
   } else if (mv.kind !== 'hold') {
@@ -1744,7 +1744,7 @@ function rsBuildPaths(team, m, myWindow, deals) {
         found = rsSellDeals(team, st.playerId, myWindow, m.market[st.playerId]?.sell?.buyers || []);
       } else if (st.kind === 'waiver') {
         const pl = findPlayerAnywhere(st.playerId);
-        if (pl) extra = `<div class="rs-move-player">${renderPlayerRow(pl, null, 'waiver')}</div><a class="rs-link" href="${ESPN_ADD_URL}" target="_blank" rel="noopener">Claim on ESPN ↗</a>`;
+        if (pl) extra = `<div class="rs-move-player">${renderPlayerRow(pl, null, 'waiver')}</div><a class="rs-link" href="${ESPN_ADD_URL}" data-track="claim_espn" target="_blank" rel="noopener">Claim on ESPN ↗</a>`;
       }
     });
     const start = deals.length;

@@ -1,6 +1,6 @@
 /* Release: run `node scripts/release.js <version>`. It sets CACHE_NAME here,
  * BUILD_ID in app.js, version.json and every ?v= in index.html together. */
-const CACHE_NAME = 'wcc-v1.46.0';
+const CACHE_NAME = 'wcc-v1.47.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -130,12 +130,16 @@ self.addEventListener('push', (event) => {
     renotify: !!d.tag,
     icon: 'icon-192.png',
     badge: 'icon-192.png',
-    data: { url: d.url || './' },
+    actions: (d.actions || []).map(({ action, title }) => ({ action, title })),
+    data: { url: d.url || './', actions: d.actions || [] },
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  // A button ("Fix on ESPN") goes straight to its own link.
+  const button = (event.notification.data?.actions || []).find((a) => a.action === event.action);
+  if (button?.url) { event.waitUntil(self.clients.openWindow(button.url)); return; }
   const url = new URL(event.notification.data?.url || './', self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

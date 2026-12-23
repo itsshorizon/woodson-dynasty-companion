@@ -800,6 +800,7 @@ function parseBoxscoreEntries(entries, week) {
       pos: POSITION_MAP[p.defaultPositionId] || '—',
       slot: SLOT_MAP[e.lineupSlotId] || 'BE',
       proTeamId: p.proTeamId,
+      injuryStatus: p.injuryStatus || 'ACTIVE',
       pts: e.playerPoolEntry?.appliedStatTotal ?? null,
       projPre: weekProjection(p.stats, week),
       breakdown: pointsBreakdown(weekStatRow(p.stats, week)),
@@ -1962,6 +1963,56 @@ function renderGroupedRoster(team, context) {
   `).join('');
 }
 
+/* -------- Lineup check: starters who are out, on bye or projected for zero --------
+ * Same rule as the lineup notification (PushEngine.lineupIssues). Lineups can only
+ * be changed on ESPN, so every alert carries a link straight to that page. */
+function myLineupIssues(now = Date.now()) {
+  const team = teamById(state.myTeamId);
+  if (!team || !nflLoaded()) return [];
+  const starters = team.roster.filter((p) => p.slot !== 'BE' && p.slot !== 'IR')
+    .map((p) => ({ ...p, projPre: weekProjection(p.stats, state.currentWeek) }));
+  return PushEngine.lineupIssues(starters, state.nflGames).filter((i) => i.kickoff > now);
+}
+
+const espnLineupLink = (label, cls) =>
+  `<a class="${cls}" href="${escapeHtml(LEAGUE.links.lineup(CONFIG.SEASON, state.myTeamId))}" data-track="fix_espn" data-espn-lineup target="_blank" rel="noopener">${label}</a>`;
+
+// always: also show a plain "Set lineup" link when nothing is wrong.
+function lineupCardHTML(always = false) {
+  const issues = myLineupIssues();
+  if (!issues.length) return always ? `<p class="lineup-ok">${espnLineupLink('Set lineup on ESPN ↗', 'rs-link')}</p>` : '';
+  const when = new Date(Math.min(...issues.map((i) => i.kickoff)));
+  return `
+    <div class="lineup-card" role="status">
+      <div class="lineup-text">
+        <b>Check your lineup</b>
+        ${issues.map((i) => `<span>${escapeHtml(i.name)} is ${escapeHtml(i.why)}</span>`).join('')}
+        <small>Locks ${when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small>
+      </div>
+      ${espnLineupLink('Fix on ESPN ↗', 'btn-primary lineup-fix')}
+    </div>`;
+}
+
+// Back from ESPN: read the lineup again so a fixed problem disappears.
+let _lineupVisit = false;
+async function refreshMyLineup() {
+  const box = await loadBoxscores(state.currentWeek, true);
+  const team = teamById(state.myTeamId);
+  if (!box?.live || !team) return;
+  const fresh = new Map((box.byTeam[team.id] || []).map((p) => [p.id, p]));
+  team.roster.forEach((p) => { const f = fresh.get(p.id); if (f) { p.slot = f.slot; p.injuryStatus = f.injuryStatus; } });
+  renderLineupCards();
+}
+function renderLineupCards() {
+  if (state.selectedRosterTeamId === state.myTeamId && state.rosterMode !== 'waivers') renderRoster();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-espn-lineup]')) _lineupVisit = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !_lineupVisit) return;
+  _lineupVisit = false;
+  refreshMyLineup();
+});
+
 function renderRoster() {
   const el = $('#roster-content');
   const team = teamById(state.selectedRosterTeamId);
@@ -1975,6 +2026,7 @@ function renderRoster() {
       <h2>${escapeHtml(team.name)}</h2>
       <div class="roster-team-owner">${escapeHtml(team.owner)}</div>
     </div>
+    ${isOwnTeam ? lineupCardHTML(true) : ''}
     ${renderGroupedRoster(team, ctx)}
     ${typeof tcTeamValueFooterHTML === 'function' ? tcTeamValueFooterHTML(team.id) : ''}
     ${rosterPicksHTML(team.id)}
@@ -2035,7 +2087,7 @@ const SKILL_POS = ['QB', 'RB', 'WR', 'TE'];
 const WAIVER_TTL = 5 * 60 * 1000;
 const WAIVER_PAGE = 40;
 const WAIVER_SORTS = { value: 'Dynasty value', now: 'Win-now', last3: 'Last 3', ppg: 'PPG', own: '% rostered', age: 'Youngest' };
-const ESPN_ADD_URL = `https://fantasy.espn.com/football/players/add?leagueId=${CONFIG.LEAGUE_ID}`;
+const ESPN_ADD_URL = LEAGUE.links.addPlayers;
 
 function fetchLiveWaivers() {
   const filter = { players: {
@@ -2165,7 +2217,7 @@ function renderWaivers() {
     const src = w.live ? 'Live from ESPN'
       : w.asOf ? `As of ${new Date(w.asOf).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`
       : 'From dynasty values';
-    note.innerHTML = `<span>${escapeHtml(src)}. Tap a player for the full card.</span> <a href="${ESPN_ADD_URL}" target="_blank" rel="noopener">Claim on ESPN ↗</a>`;
+    note.innerHTML = `<span>${escapeHtml(src)}. Tap a player for the full card.</span> <a href="${ESPN_ADD_URL}" data-track="claim_espn" target="_blank" rel="noopener">Claim on ESPN ↗</a>`;
   }
 
   const rostered = new Set(state.teams.flatMap((t) => t.roster.map((p) => p.id)));
@@ -5446,6 +5498,7 @@ async function boot() {
       noteChanges();
       state.scoresSig = scoresSignature();
       renderScores();
+      renderLineupCards();
     });
     livePollTimer = setTimeout(livePollTick, 15000);
     document.addEventListener('visibilitychange', () => {
@@ -7670,7 +7723,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.46.0';
+const BUILD_ID = '1.47.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

@@ -90,6 +90,12 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// Links and buttons can name their own action: data-track="fix_espn".
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-track]');
+  if (el) track('action', el.dataset.track);
+}, true);
+
 /* ----------------------- Quick poll ----------------------- */
 
 const POLL = { step: 0, answers: {}, note: '', busy: false };

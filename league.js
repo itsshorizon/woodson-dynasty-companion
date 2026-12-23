@@ -4,12 +4,19 @@
  * New league-specific names, links, ids and wording go here, so one day the
  * same app can run another league by swapping this file. (Older settings are
  * still in CONFIG at the top of app.js and the lists in functions/config.js.)
- * Loaded first; no other file is needed to read it.
+ * Loaded first; no other file is needed to read it. The Cloud Functions get a
+ * copy (functions/copy-engines.js), so redeploy them after changing it.
  * =========================================================== */
 const LEAGUE = {
   name: 'Woodson Clan Championship',
   shortName: 'Woodson Clan',
   provider: 'ESPN',
+
+  // Where moves are really made. On a phone with the ESPN Fantasy app, these open it.
+  links: {
+    lineup: (season, teamId) => `https://fantasy.espn.com/football/team?leagueId=196674771&teamId=${teamId}&seasonId=${season}`,
+    addPlayers: 'https://fantasy.espn.com/football/players/add?leagueId=196674771',
+  },
 
   // The question card on the first screen. One at a time; change `id` to ask
   // again. Answers are saved by team in Firestore polls/{id}/votes.

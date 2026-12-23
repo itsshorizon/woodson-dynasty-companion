@@ -241,7 +241,7 @@ if (typeof rsEdgeRegister === 'function') {
     let tag, act = '';
     if (x.status === 'avail') {
       tag = '<span class="edge-tag edge-tag-fa">Free agent</span>';
-      act = `<a class="tv-filter edge-act" href="${escapeHtml(typeof ESPN_ADD_URL !== 'undefined' ? ESPN_ADD_URL : '#')}" target="_blank" rel="noopener">Add on ESPN</a>`;
+      act = `<a class="tv-filter edge-act" href="${escapeHtml(typeof ESPN_ADD_URL !== 'undefined' ? ESPN_ADD_URL : '#')}" data-track="claim_espn" target="_blank" rel="noopener">Add on ESPN</a>`;
     } else if (x.status === 'mine') {
       tag = '<span class="edge-tag edge-tag-mine">Yours</span>';
       if (view === 'hot') act = `<button type="button" class="tv-filter edge-act" data-act="shop" data-id="${escapeHtml(x.id)}">Shop him</button>`;

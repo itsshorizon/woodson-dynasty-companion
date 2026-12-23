@@ -6324,3 +6324,16 @@ html:not([data-density="simple"]) .seg-btn.active { background: none !important;
 .poll-actions button { width: auto; min-width: 96px; min-height: 44px; margin: 0; }
 @media (min-width: 1000px) { .standings-layout > .poll-card { grid-area: poll; } }
 .ds-usage a { color: inherit; text-decoration: underline; }
+
+/* ---------- Lineup check (own roster + Home) ---------- */
+.lineup-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 14px 16px;
+  border: 1px solid var(--red); border-radius: var(--radius); background: rgba(255, 77, 109, .1);
+}
+.lineup-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.lineup-text b { font-size: 16px; font-weight: 900; }
+.lineup-text small { font-size: 12px; color: var(--text-dim); }
+.lineup-fix { flex-shrink: 0; width: auto; min-height: 44px; margin: 0; display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+.lineup-ok { margin: -4px 0 14px 4px; }
+.lineup-ok a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+@media (max-width: 420px) { .lineup-card { flex-direction: column; align-items: stretch; } .lineup-fix { justify-content: center; } }

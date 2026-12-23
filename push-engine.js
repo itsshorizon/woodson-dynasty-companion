@@ -155,12 +155,16 @@
    * One item → that item. Several → one notification listing each line, newest
    * tag and url win, so it replaces the previous one on the lock screen.
    */
+  // Buttons under a notification: [{ action, title, url }]. Android and desktop show
+  // them; iPhones don't, so the notification itself must lead somewhere useful too.
+  const buttons = (item) => (item.actions?.length ? { actions: item.actions.slice(0, 2) } : {});
+
   function compose(bucket, items) {
     const list = items.filter(Boolean);
     if (!list.length) return null;
     const last = list[list.length - 1];
     if (list.length === 1) {
-      return { title: last.title, body: clip(last.body || '', 240), tag: last.tag || bucket, url: last.url || './' };
+      return { title: last.title, body: clip(last.body || '', 240), tag: last.tag || bucket, url: last.url || './', ...buttons(last) };
     }
     const lines = list.map((x) => x.line || x.body || x.title);
     const shown = lines.slice(-4);
@@ -171,6 +175,7 @@
       body: clip(shown.join('\n') + (more > 0 ? `\n+${more} more` : ''), 300),
       tag: last.tag || bucket,
       url: last.url || './',
+      ...buttons(last),
     };
   }
 

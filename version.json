@@ -1,10 +1,10 @@
 {
-  "version": "1.46.0",
-  "title": "🏛️ The Vault, Fixed",
+  "version": "1.47.0",
+  "title": "🔧 Fix It on ESPN",
   "notes": [
-    "🏛️ 2026 is in the Vault now, and it updates every day: records, rivalries, manager pages, drafts and players.",
-    "🎯 Player averages, highs and lows are now real. They were built from one week of data before.",
-    "👀 Manager names are readable again, and your own page opens first.",
-    "🧹 Two empty accounts are gone, and last place counts in the 10-team years too."
+    "🔧 Someone in your lineup out, on bye or projected for zero? Your roster page now says so, with a button straight to your ESPN lineup.",
+    "🔔 On Android, lineup alerts have a Fix on ESPN button right on the notification.",
+    "📋 Nothing wrong? There's still a quick Set Lineup link on your roster.",
+    "📊 Also new: the app counts which screens get used, by team, so we improve the right things. Never what you write. Turn it off in Settings."
   ]
 }

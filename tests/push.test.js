@@ -174,3 +174,16 @@ test('lineupIssues: out, bye and zero projection', () => {
   assert.deepEqual(issues.map((i) => [i.id, i.why]), [['a', 'Out'], ['b', 'projected for 0'], ['c', 'on bye']]);
   assert.equal(issues.find((i) => i.id === 'c').kickoff, Date.parse('2026-11-08T18:00Z'));
 });
+
+test('a lineup alert keeps its ESPN button, alone or bundled, and others get none', () => {
+  const fix = { action: 'fix', title: 'Fix on ESPN', url: 'https://fantasy.espn.com/x' };
+  assert.deepEqual(P.compose('alerts', [{ title: 'A', actions: [fix] }]).actions, [fix]);
+  assert.deepEqual(P.compose('alerts', [{ title: 'A' }, { title: 'B', actions: [fix] }]).actions, [fix]);
+  assert.equal('actions' in P.compose('alerts', [{ title: 'A' }]), false);
+});
+
+test('the lineup link points at this league and team', () => {
+  const url = new URL(require('../league.js').links.lineup(2026, 7));
+  assert.equal(url.host, 'fantasy.espn.com');
+  assert.deepEqual([url.searchParams.get('leagueId'), url.searchParams.get('teamId'), url.searchParams.get('seasonId')], ['196674771', '7', '2026']);
+});
