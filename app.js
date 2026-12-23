@@ -393,6 +393,7 @@ async function loadLeagueData(silent = false) {
       const periods = Object.keys(ss.matchupPeriods || {}).length;
       const rounds = Math.ceil(Math.max(0, periods - regular) / (ss.playoffMatchupPeriodLength || 1));
       const spots = state.playoffTeamCount;
+      state.lastWeek = periods || null; // championship week
       state.regularSeasonWeeks = regular;
       state.playoffByes = rounds ? Math.max(0, Math.min(spots, 2 ** rounds - spots)) : (spots === 6 ? 2 : 0);
     }
@@ -4589,6 +4590,7 @@ function setMyTeamId(id) {
   renderScores(); // re-pin "Your Matchup"
   updateOfferCount();
   renderClinchScenarios(); // your team is pinned first there too
+  if (typeof renderWrappedCard === 'function') renderWrappedCard();
   if (typeof rxRefreshAll === 'function') rxRefreshAll(); // "mine" highlights follow the team
   if (typeof actDataChanged === 'function') actDataChanged();
   if (typeof pushTeamChanged === 'function') pushTeamChanged();
@@ -5386,6 +5388,7 @@ async function boot() {
     renderStandings();
     renderScores();
     renderClinchScenarios();
+    if (typeof renderWrappedCard === 'function') renderWrappedCard();
     renderScheduleLuckChart();
     state.standingsSig = standingsSignature();
     state.scoresSig = scoresSignature();
@@ -6290,10 +6293,18 @@ async function generateWeeklyDataDump(week) {
     loadBoxscores(week, week === cur),
     ensureHistoryLoaded().catch(() => null),
   ]);
+  const regular = state.regularSeasonWeeks || 14;
   const h2h = state.historyLoaded ? computeH2HMatrix() : null;
   const name = (id) => (teamById(id)?.name || `Team ${id}`).trim();
   const box = state.boxscores[week]?.byTeam || {};
   const isStarter = (p) => p.slot !== 'BE' && p.slot !== 'IR';
+
+  // Which round (or consolation game) a team is playing in that week.
+  const bracket = StoryEngine.playoffs(state.schedule, regular, state.lastWeek);
+  const playoffStage = (teamId, w = week) => {
+    const round = bracket.rounds.find((r) => r.week === w);
+    return round?.games.some((g) => g.a === teamId || g.b === teamId) ? round.name : 'consolation';
+  };
 
   const lineupOf = (teamId) => {
     const list = box[teamId] || [];
@@ -6309,7 +6320,8 @@ async function generateWeeklyDataDump(week) {
     };
   };
 
-  const games = matchupsForWeek(week);
+  const allGames = matchupsForWeek(week);
+  const games = allGames.filter((m) => m.home.teamId != null && m.away.teamId != null); // playoff byes have one side
   const matchups = games.map((m) => {
     const decided = m.winner === 'HOME' || m.winner === 'AWAY';
     const side = (s) => ({
@@ -6325,6 +6337,7 @@ async function generateWeeklyDataDump(week) {
       away: side('away'),
       winner: decided ? name(m[m.winner === 'HOME' ? 'home' : 'away'].teamId) : null,
       margin: r1(margin),
+      stage: week > regular ? playoffStage(m.home.teamId) : undefined,
       allTimeSeries: allTimeSeries(m.home.teamId, m.away.teamId, h2h) || 'first meeting before this season',
     };
   });
@@ -6349,10 +6362,12 @@ async function generateWeeklyDataDump(week) {
       .map((s) => ({ team: s.team, benchPoints: s.lineup.benchPoints, best: s.lineup.bestBench[0] })),
   };
 
-  // One line per game for every week so far, for streaks and callbacks.
+  // One line per game up to this week, for streaks and callbacks. Later weeks
+  // stay out, so a late recap can't give away what happened next.
   const seasonResults = [];
-  for (let w = 1; w <= cur; w++) {
+  for (let w = 1; w <= week; w++) {
     const lines = matchupsForWeek(w)
+      .filter((m) => m.home.teamId != null && m.away.teamId != null)
       .filter((m) => m.winner === 'HOME' || m.winner === 'AWAY' || (m.home.score || m.away.score))
       .map((m) => {
         const [win, lose] = m.winner === 'AWAY' ? [m.away, m.home] : [m.home, m.away];
@@ -6363,14 +6378,36 @@ async function generateWeeklyDataDump(week) {
   }
 
   const playoffSpots = state.playoffTeamCount || 6;
-  const standings = state.teams.map((t, i) => ({
-    rank: i + 1, team: t.name.trim(), manager: t.owner, record: recordOf(t),
-    pointsFor: r1(t.pf), pointsAgainst: r1(t.pa), inPlayoffSpot: i < playoffSpots,
-  }));
+  // Where every team stood after this week, and how it got there.
+  const season = StoryEngine.build(StoryEngine.gamesFromSchedule(state.schedule, 1, Math.min(week, regular)));
+  // Records and places stop at the regular season; streaks run through the playoffs.
+  const full = week > regular ? StoryEngine.build(StoryEngine.gamesFromSchedule(state.schedule, 1, week)) : season;
+  const teamArcs = Object.entries(season.logs).map(([id, log]) => {
+    const now = log[log.length - 1], all = full.logs[id], run = StoryEngine.streakAt(all);
+    return {
+      rank: now.place, team: name(Number(id)), manager: teamById(Number(id))?.owner, record: StoryEngine.recText(now),
+      pointsFor: r1(now.pf), inPlayoffSpot: now.place <= playoffSpots,
+      streak: `${run.type}${run.n}`,
+      placeByWeek: log.map((g) => g.place).join(' '),
+      resultsByWeek: log.map((g) => g.res).join(''),
+      lastThree: all.slice(-3).map((g) => `Wk ${g.week}: ${g.res} ${r1(g.pts)}-${r1(g.oppPts)} vs ${name(g.opp)}`),
+      seasonSoFar: log.length >= 6 ? StoryEngine.chapters(log, season, { name }).map((c) => `Weeks ${c.from}-${c.to}: ${c.record}, ${StoryEngine.ord(c.place)} by the end (${c.title.toLowerCase()})`) : undefined,
+    };
+  }).sort((a, b) => a.rank - b.rank);
+
+  // Streaks, rematches, climbs and slides, worked out so the writer doesn't have to spot them.
+  const storylines = StoryEngine.threads(full, name)
+    .filter((t) => week <= regular || t.kind !== 'standings')   // standings are locked in the playoffs
+    .slice(0, 16).map((t) => t.text);
+  const playoffs = week > regular ? bracket.rounds.filter((r) => r.week <= week).map((r) => ({
+    week: r.week, round: r.name, byes: r.byes.map(name),
+    results: r.games.map((g) => (g.winner == null ? `${name(g.a)} vs ${name(g.b)}, not decided` : `${name(g.winner)} knocked out ${name(g.winner === g.a ? g.b : g.a)}`)),
+  })) : undefined;
 
   // The week after the recap: who plays whom, with projections, for the prediction.
   const nextWeek = week < cur ? week + 1 : null;
-  const upcoming = nextWeek ? matchupsForWeek(nextWeek).map((m) => ({
+  const upcoming = nextWeek ? matchupsForWeek(nextWeek).filter((m) => m.home.teamId != null && m.away.teamId != null).map((m) => ({
+    stage: nextWeek > regular ? playoffStage(m.home.teamId, nextWeek) : undefined,
     home: name(m.home.teamId), away: name(m.away.teamId),
     homeScoreSoFar: r1(m.home.score), awayScoreSoFar: r1(m.away.score),
     homeProjected: r1(m.home.proj), awayProjected: r1(m.away.proj),
@@ -6397,8 +6434,14 @@ async function generateWeeklyDataDump(week) {
       };
     });
 
-  const pastStories = (await fetchFrontPageRows()).slice(0, 3)
-    .map((r) => ({ week: parseInt(r.weekNumber, 10) || null, headline: r.headline }));
+  // Every newsletter before this one, oldest first and in full, so the next one
+  // can pick up its threads, jokes and predictions.
+  const previousNewsletters = (await fetchFrontPageRows())
+    .map((r) => ({ week: parseInt(r.weekNumber, 10) || 0, headline: r.headline, story: r.storyText }))
+    .filter((r) => r.week && r.week < week).sort((a, b) => a.week - b.week);
+  const covered = new Set(previousNewsletters.map((r) => r.week));
+  const firstCovered = previousNewsletters[0]?.week ?? week;
+  const weeksWithNoNewsletter = Array.from({ length: Math.max(0, week - firstCovered) }, (_, i) => firstCovered + i).filter((w) => !covered.has(w));
 
   return {
     league: 'Woodson Clan Championship',
@@ -6409,11 +6452,14 @@ async function generateWeeklyDataDump(week) {
     playoffSpots,
     matchups,
     highlights,
-    standings,
+    storylines,
+    playoffs,
+    teamArcs,
     seasonResults,
     upcomingWeek: upcoming ? { week: nextWeek, matchups: upcoming } : null,
     recentTrades,
-    previousHeadlines: pastStories,
+    previousNewsletters,
+    weeksWithNoNewsletter,
   };
 }
 
@@ -6429,7 +6475,7 @@ async function callAnthropic(apiKey, model, system, userPrompt) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 2000,
+      max_tokens: 3000,
       system,
       messages: [{ role: 'user', content: userPrompt }],
     }),
@@ -6440,6 +6486,55 @@ async function callAnthropic(apiKey, model, system, userPrompt) {
   }
   const data = await res.json();
   return data.content?.[0]?.text || '';
+}
+
+/* The newsletter's writing rules. The season is one running story and each issue
+ * is the next chapter: pick up old threads, move them forward, leave new ones. */
+function newsletterPrompt(week, dump) {
+  const first = !dump.previousNewsletters.length;
+  const system = `You are the beat writer for the "Woodson Clan Championship", a dynasty fantasy league of family and friends. You have covered this league all season and you remember everything you wrote. The season is one long story, and each newsletter is its next chapter.
+
+Your voice is sharp, witty and conversational. Light profanity is fine. You respect the in-jokes of the group and tease people with affection.
+
+Always respond with valid JSON only, no markdown fences.`;
+  const userPrompt = `Here is everything on Week ${week} and the season so far, as JSON:
+
+${JSON.stringify(dump)}
+
+What's in it:
+- previousNewsletters: every issue you've written, oldest first. This is your memory.
+- storylines: streaks, rematches, climbs and slides, biggest first.
+- teamArcs: each team's place, record and results by week, and the shape of its season so far.
+- playoffs: rounds and results, once the playoffs start.
+- matchups, highlights, seasonResults, upcomingWeek, recentTrades: this week's details.
+
+Write the Week ${week} newsletter as the next chapter of the season.
+
+HOW TO TELL IT
+1. Pick ONE main storyline for the week: the result that changed the season most, or the thread your readers are waiting on. Build the issue around it.
+2. ${first ? 'This is the first issue. Introduce the main characters and set up two or three threads to follow.' : 'Open by picking up a thread from your last issue. Say what readers were left waiting on, then what happened.'}
+3. ${first ? 'End on what each thread needs next.' : 'Check your last prediction. In a sentence, own it if you were wrong or gloat if you were right.'}
+4. Carry two or three other running threads forward. For each: where it stood, what happened this week, what it means now.
+5. Give results their history. "Their sixth straight, after sitting 11th in Week 8" beats "they won by 7".
+6. Move from one game to the next with cause and contrast. One result should lead to the other. Never go game by game down a list.
+7. Mention every matchup at least once. Minor games can share a sentence.
+8. Call back to your own old jokes and nicknames when they still fit. Never repeat a line, a headline angle or an opening you've already used.
+${dump.weeksWithNoNewsletter.length ? `9. There was no newsletter for Week ${dump.weeksWithNoNewsletter.join(', ')}. If something there matters to a thread, catch readers up in a clause.\n` : ''}${dump.playoffs ? 'PLAYOFFS: the bracket is the main story. Say whose season ended, and look back in a line at the road that got them there. Consolation games get a sentence or two.\n' : ''}
+END WITH: what's at stake next week, one prediction from the upcoming matchups and projections, and the question readers should be asking until then.${dump.upcomingWeek ? '' : ' There is no upcoming week in the data, so skip the prediction and close the loop instead.'}
+
+FACTS
+- Use only the numbers, names and events in the data. Never invent a score, stat, quote, player or past event.
+- Only refer back to something if it is in previousNewsletters, seasonResults, storylines or teamArcs.
+- If an old issue disagrees with the data, trust the data.
+- If a game's status isn't final, say it's still in progress.
+- Work in the week's top performers, worst busts and painful bench points where they serve the story. Skip the ones that don't.
+
+Respond as JSON with exactly two fields:
+{
+  "headline": "...short bold headline about the main storyline (max 10 words)",
+  "storyText": "...350-450 words, plain text, paragraphs separated by \\n\\n"
+}`;
+  return { system, userPrompt };
 }
 
 async function handlePressGenerate() {
@@ -6458,8 +6553,7 @@ async function handlePressGenerate() {
 
   try {
     const dump = await generateWeeklyDataDump(pressSession.week);
-    const system = 'You are a sharp, witty fantasy football beat writer covering the "Woodson Clan Championship" dynasty league. Your voice is conversational, irreverent, lightly profane is fine, and you respect the in-jokes of a friend group. Always respond with valid JSON only — no markdown fences.';
-    const userPrompt = `Here is the complete league data for Week ${pressSession.week} (JSON). It has every final score, every starting lineup with each player's actual points, projection and scoring plays, highlights already worked out, standings, every result so far this season, all-time head-to-head series, the upcoming week's matchups, recent trades, and recent headlines:\n\n${JSON.stringify(dump)}\n\nWrite a punchy Week ${pressSession.week} recap newsletter. Use ONLY these numbers and names. Never invent a score, stat or player. Call out the biggest blowout, the closest game, the top performers and biggest busts by name with their real points, anyone who left big points on the bench, notable trades, and streaks or rivalry history where they add something. Throw in some friendly trash talk for the team on top and the one struggling at the bottom. If a game's status isn't final, say it's still in progress. Don't repeat the angle of the previous headlines. End with a one-line prediction for the upcoming week, using its projections.\n\nRespond as JSON with exactly two fields:\n{\n  "headline": "...short bold headline (max 10 words)",\n  "storyText": "...full recap, 250-380 words, plain text, paragraphs separated by \\n\\n"\n}`;
+    const { system, userPrompt } = newsletterPrompt(pressSession.week, dump);
 
     const out = await callAnthropic(key, pressSession.model, system, userPrompt);
 
@@ -7580,7 +7674,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.42.0';
+const BUILD_ID = '1.43.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
