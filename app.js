@@ -5171,14 +5171,14 @@ function openDisplaySheet(opts = {}) {
 }
 
 // One-time layout prompt for devices that never picked one. Waits until the
-// team picker / update prompt are out of the way; called after boot and on
+// team picker is out of the way; called after boot and on
 // every tab change until it has shown once.
 function maybePromptLayout() {
   try {
     if (localStorage.getItem('density') || localStorage.getItem('layoutPrompted')) return;
   } catch (err) { return; }
   if (!state.myTeamId) return;
-  if ($('#update-modal') || $$('.modal-overlay').some((m) => !m.hidden)) return;
+  if ($$('.modal-overlay').some((m) => !m.hidden)) return;
   try { localStorage.setItem('layoutPrompted', '1'); } catch (err) { /* storage blocked */ }
   openDisplaySheet({ firstRun: true });
 }
@@ -5358,6 +5358,7 @@ function standingsSignature() {
 }
 
 async function boot() {
+  checkForAppUpdates(); // not awaited; early, so a stale page reloads before it fills in
   loadMyTeamId();
   initTheme();
   initDensity();
@@ -5431,76 +5432,45 @@ async function boot() {
   loadDraftPicks();
   loadTradeBlock();
   wirePressRoom();
-  // Beta 1.7: fire the version check after boot so viewers always land on the freshest bundle
-  checkForAppUpdates();
 }
 
-// Beta 1.7 — bypass every cache to fetch a fresh version.json. Prompt viewers to
-// hard-refresh (unregister SW + nuke caches) whenever the deployed version differs
-// from the one they last accepted.
+// Fetch version.json past every cache and let update-check.js decide: announce a
+// new release once in a small banner, or reload once if this page is running old code.
 async function checkForAppUpdates() {
   try {
     const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return;
-    const data = await res.json();
-    if (!data || !data.version) return;
-    const stored = localStorage.getItem('app_version');
-    if (stored === data.version) return;
-
-    // Beta 1.7.1: build expandable patch-notes block. Accepts array (preferred) or string.
-    let notesHtml = '';
-    if (Array.isArray(data.notes)) {
-      notesHtml = `<ul>${data.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`;
-    } else if (data.notes) {
-      notesHtml = `<p>${escapeHtml(data.notes)}</p>`;
-    } else {
-      notesHtml = `<p>Tap below to load the latest features.</p>`;
+    const latest = (await res.json())?.version;
+    const action = UpdateCheck.decide({
+      running: BUILD_ID,
+      latest,
+      seen: localStorage.getItem('app_version'),
+      reloadedFor: sessionStorage.getItem('reloaded_for'),
+    });
+    if (action === 'none') return;
+    if (action === 'reload') {
+      sessionStorage.setItem('reloaded_for', latest); // first, so it can never loop
+      window.location.reload();
+      return;
     }
-    const headline = escapeHtml(data.title || 'New Update Available!');
-
-    // Inject the fullscreen, un-dismissible update modal
-    let modal = $('#update-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'update-modal';
-      modal.innerHTML = `
-        <div class="update-modal-card">
-          <div class="update-emoji">🚀</div>
-          <h2>${headline}</h2>
-          <details class="update-notes-collapse">
-            <summary>What's New in v${escapeHtml(data.version)} ▾</summary>
-            <div class="update-notes-content">
-              ${notesHtml}
-              <button type="button" class="patch-notes-link" data-open-patch-notes>📜 See all past updates</button>
-            </div>
-          </details>
-          <button id="btn-force-refresh" type="button">⚡ Refresh &amp; Update Now</button>
-        </div>
-      `;
-      document.body.appendChild(modal);
-    }
-
-    $('#btn-force-refresh').onclick = async () => {
-      const btn = $('#btn-force-refresh');
-      if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
-      try {
-        localStorage.setItem('app_version', data.version);
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((r) => r.unregister()));
-        }
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-      } catch (err) {
-        console.warn('Cache wipe failed (continuing to reload):', err);
-      }
-      window.location.replace(window.location.origin + window.location.pathname + '?v=' + Date.now());
-    };
+    localStorage.setItem('app_version', latest); // first, so the banner shows only once
+    if (action === 'banner') showUpdateBanner(latest);
   } catch (err) {
     console.warn('Update check failed:', err);
   }
+}
+
+function showUpdateBanner(version) {
+  const bar = document.createElement('div');
+  bar.id = 'update-banner';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `
+    <span>Updated to v${escapeHtml(version)}</span>
+    <button type="button" class="update-banner-notes" data-open-patch-notes>What's new</button>
+    <button type="button" class="mg-x" aria-label="Close">✕</button>`;
+  // Either button closes it; the document handler opens the notes.
+  bar.addEventListener('click', (e) => { if (e.target.closest('button')) bar.remove(); });
+  document.body.appendChild(bar);
 }
 
 /* ----------------------- Patch Notes history ----------------------- */
@@ -5527,7 +5497,7 @@ async function openPatchNotes() {
     modal.querySelector('.modal-close').onclick = () => { modal.hidden = true; };
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
   }
-  // Above the update modal if it's open.
+  // Above every other sheet.
   modal.style.zIndex = '10001';
   const body = modal.querySelector('.patch-notes-body');
   body.innerHTML = loading('Loading patch notes...');
@@ -7674,7 +7644,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.43.0';
+const BUILD_ID = '1.44.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
@@ -7685,18 +7655,8 @@ if ('serviceWorker' in navigator) {
       .then((reg) => console.log('SW registered', reg.scope))
       .catch((err) => console.warn('SW registration failed', err));
   });
-  // Beta 1.7: auto-reload once when a new SW takes control (skipWaiting + clients.claim
-  // fire this on the next visit after a deploy). Guarded so we only reload one time.
-  // Only reload when a NEW worker replaces an existing one. On a first install
-  // (or right after the update button wipes workers) there was no controller,
-  // and reloading then just made the page load twice.
-  const hadController = !!navigator.serviceWorker.controller;
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || refreshing) return;
-    refreshing = true;
-    window.location.reload();
-  });
+  // No reload when a new worker takes over: sw.js serves app code network-first, so
+  // this page is already current. checkForAppUpdates covers the rare stale page.
 }
 
 boot();

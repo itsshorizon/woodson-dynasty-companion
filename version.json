@@ -1,9 +1,8 @@
 {
-  "version": "1.43.0",
-  "title": "🎬 Season Wrapped",
+  "version": "1.44.0",
+  "title": "🔕 Quieter Updates",
   "notes": [
-    "🎬 Season Wrapped is on Standings, right under the Playoff Bracket. Tap through your MVP, dead weight, nemesis, closest games, draft grade, dynasty outlook and the league yearbook.",
-    "📖 The Story of Your Season: watch your place in the standings week by week, split into chapters, with the turning point marked.",
-    "📰 Newsletters now read like one running story. Each issue picks up last week's threads, checks its old prediction and sets up what's next."
+    "🔕 The full-screen update pop-up is gone. New versions load on their own, and a small banner tells you once.",
+    "⚡ No more flicker: the app no longer reloads itself right after opening when there's an update."
   ]
 }
