@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "version": "1.43.0",
+   "title": "🎬 Season Wrapped",
+   "date": "2026-12-23T10:51:38-05:00",
+   "notes": [
+    "🎬 Season Wrapped is on Standings, right under the Playoff Bracket. Tap through your MVP, dead weight, nemesis, closest games, draft grade, dynasty outlook and the league yearbook.",
+    "📖 The Story of Your Season: watch your place in the standings week by week, split into chapters, with the turning point marked.",
+    "📰 Newsletters now read like one running story. Each issue picks up last week's threads, checks its old prediction and sets up what's next."
+   ]
+  },
+  {
    "version": "1.42.0",
    "title": "🏈 Touchdown Luck",
    "date": "2026-12-13T21:11:21-05:00",
