@@ -1136,7 +1136,9 @@ function gameFlowSeries(m) {
 
 // Monotone cubic through the points, so the line never overshoots a score.
 function smoothPath(xy) {
-  if (xy.length < 2) return '';
+  if (!xy.length) return '';
+  // One point (before kickoff): nothing to draw yet, but a valid start for the shading.
+  if (xy.length === 1) return `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
   const n = xy.length;
   const dx = [], s = [];
   for (let i = 0; i < n - 1; i++) {
@@ -7948,7 +7950,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.49.0';
+const BUILD_ID = '1.49.1';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

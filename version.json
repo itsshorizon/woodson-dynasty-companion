@@ -1,7 +1,8 @@
 {
-  "version": "1.49.0",
-  "title": "✨ The Glow Is Back",
+  "version": "1.49.1",
+  "title": "📈 Game Flow Fix",
   "notes": [
+    "📈 Fixed an error in the full-screen matchup's Game Flow chart before games start.",
     "✨ Cards, panels and glows are back in Compact and Classic. The flat look is gone.",
     "🏈 Tap your matchup on Home to open the lineups right there, or go full screen.",
     "📋 The Draft Board has its own section under League. No more digging through the Vault.",
