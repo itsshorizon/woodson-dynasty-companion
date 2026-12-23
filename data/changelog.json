@@ -1,6 +1,17 @@
 {
  "entries": [
   {
+   "version": "1.46.0",
+   "title": "🏛️ The Vault, Fixed",
+   "date": "2026-12-23T13:52:06-05:00",
+   "notes": [
+    "🏛️ 2026 is in the Vault now, and it updates every day: records, rivalries, manager pages, drafts and players.",
+    "🎯 Player averages, highs and lows are now real. They were built from one week of data before.",
+    "👀 Manager names are readable again, and your own page opens first.",
+    "🧹 Two empty accounts are gone, and last place counts in the 10-team years too."
+   ]
+  },
+  {
    "version": "1.45.0",
    "title": "🗳️ You Get a Say",
    "date": "2026-12-23T13:48:52-05:00",

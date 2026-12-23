@@ -3718,6 +3718,7 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 }
 .resume-tile {
   background: var(--bg-elev);
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px 10px;

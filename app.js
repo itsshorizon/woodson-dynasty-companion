@@ -62,10 +62,9 @@ const state = {
   powerRanks: [],          // [{ teamId, rank, score }] sorted best->worst
   history: {},             // { 2022: {teams, members, schedule, draftDetail}, ... }
   historyLoaded: false,
-  historyError: null,
   vaultSubview: 'board',   // 'records' | 'board' (Draft) | 'teamvalue' | 'managers' | 'playerindex' | 'rivalry'  (old ids timemachine/resumes/managerindex map via vaultSubNormalize)
   selectedBoardYear: 2027,
-  selectedTimeMachineYear: 2025,
+  selectedTimeMachineYear: null, // newest season once history loads
   selectedResumeMemberId: null,
 };
 
@@ -3650,6 +3649,7 @@ function renderVaultSubview() {
   // This season's cards don't need history.json, so they don't wait for it.
   if (state.vaultSubview === 'records' && typeof renderTdLuck === 'function') renderTdLuck();
   ensureHistoryLoaded().then(() => {
+    renderVaultYears();
     const sub = state.vaultSubview;
     if (sub === 'records') {
       renderExtremesRecordBook();
@@ -3729,51 +3729,60 @@ function renderDraftBoard() {
   board.innerHTML = cells.join('');
 }
 
-/* -------- Historical Scraper (2022-2025) -------- *
+/* -------- Past seasons -------- *
  * ESPN's leagueHistory endpoint returns a LIST OF LENGTH 1 — must index [0] before
  * accessing teams/members/schedule. We key managers by members[].id (stable UUID)
  * rather than team name so rebrands don't break the timeline.
  * --------------------------------------------------- */
 
-const HISTORY_YEARS = [2022, 2023, 2024, 2025];
 
 /* Historical data is pre-scraped via scrape-history.js (run locally) and committed
  * to the repo as history.json. This lets every league mate view the Vault without
  * needing their own ESPN cookies, and keeps private auth out of the client bundle. */
-async function ensureHistoryLoaded() {
-  if (state.historyLoaded) return;
-  state.historyError = null;
-  try {
-    const data = await fetchJSON(CONFIG.HISTORY_PATH);
-    // Coerce string year keys back to numeric for state.history lookups
+// Past seasons (history.json) plus the seasons saved as they happen
+// (data/seasons/, refreshed daily). A failed load is tried again next time.
+let _historyLoading = null;
+function ensureHistoryLoaded() {
+  if (state.historyLoaded) return Promise.resolve();
+  if (_historyLoading) return _historyLoading;
+  _historyLoading = (async () => {
+    const saved = fetchJSON('./data/seasons/index.json')
+      .then((list) => Promise.all(list.map((y) => fetchJSON(`./data/seasons/${y}.json`))))
+      .catch((err) => { console.warn('Saved seasons failed to load:', err); return null; });
+    const past = fetchJSON(CONFIG.HISTORY_PATH)
+      .catch((err) => { console.warn('history.json load failed:', err); return null; });
+    const [old, recent] = await Promise.all([past, saved]);
     state.history = {};
-    Object.entries(data || {}).forEach(([yearKey, season]) => {
-      state.history[parseInt(yearKey, 10)] = season;
-    });
-  } catch (err) {
-    console.warn('history.json load failed:', err);
-    state.history = {};
-    state.historyError = 'Static history file unavailable. Run scrape-history.js to regenerate.';
-  }
-  state.historyLoaded = true;
+    Object.entries(old || {}).forEach(([year, season]) => { state.history[Number(year)] = season; });
+    (recent || []).forEach((season) => { state.history[season.seasonId] = season; });
+    state.historyLoaded = Boolean(old && recent);
+  })().finally(() => { _historyLoading = null; });
+  return _historyLoading;
 }
 
-// Build a master roster of all managers ever (keyed by member profile id)
-function getAllManagers() {
-  const map = new Map();
-  // Seed from current season's members
-  // Current league raw data isn't stored, so fall back to teams[].owner display
-  // For better identity matching we walk historical members
-  Object.values(state.history).forEach((season) => {
-    (season.members || []).forEach((m) => {
-      if (!m.id) return;
-      const existing = map.get(m.id) || { id: m.id, displayName: m.displayName, fullName: ((m.firstName || '') + ' ' + (m.lastName || '')).trim() };
-      map.set(m.id, existing);
-    });
-  });
-  // Also seed from current teams (owners are typically same UUIDs)
-  // We don't have the raw members from current load, but state.teams[].owner is a display string
-  return Array.from(map.values()).sort((a, b) => (a.fullName || a.displayName).localeCompare(b.fullName || b.displayName));
+// Everyone who has ever run a team (keyed by ESPN member id)
+const getAllManagers = () => VaultEngine.managers(state.history);
+
+// The person using the app, as a manager id. Null when they haven't picked a team.
+function myManagerId() {
+  const id = teamById(state.myTeamId)?.ownerIds?.[0];
+  return getAllManagers().some((m) => m.id === id) ? id : null;
+}
+
+const fullSeason = (season) => VaultEngine.regularSeasonDone(season, state.regularSeasonWeeks || 14);
+
+// Year labels and pickers follow whatever seasons are loaded.
+function renderVaultYears() {
+  const years = VaultEngine.years(state.history).reverse();
+  if (!years.length) return;
+  $$('.hist-span').forEach((el) => { el.textContent = VaultEngine.span(state.history); });
+  if (!years.includes(state.selectedTimeMachineYear)) state.selectedTimeMachineYear = years[0];
+  $('#tm-year-toggle').innerHTML = years
+    .map((y) => `<button data-year="${y}" class="seg-btn ${y === state.selectedTimeMachineYear ? 'active' : ''}">${y}</button>`).join('');
+  const sel = $('#luck-playback-year');
+  const was = sel.value;
+  sel.innerHTML = `<option value="">All-Time</option>${years.map((y) => `<option value="${y}">${y} Season</option>`).join('')}`;
+  sel.value = was;
 }
 
 function memberLabel(m) {
@@ -3795,13 +3804,15 @@ function renderRivalryDesk() {
   const opts = managers.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(memberLabel(m))}</option>`).join('');
   aSel.innerHTML = opts;
   bSel.innerHTML = opts;
-  if (managers.length > 1) bSel.selectedIndex = 1;
+  const mine = myManagerId();
+  if (mine) aSel.value = mine;
+  if (managers.length > 1) bSel.selectedIndex = aSel.selectedIndex === 0 ? 1 : 0;
   $('#rivalry-compare').onclick = () => {
     const aId = aSel.value, bId = bSel.value;
     if (!aId || !bId || aId === bId) { toast('Pick two different managers', 'error'); return; }
     runRivalryCompare(aId, bId);
   };
-  if (managers.length >= 2) runRivalryCompare(managers[0].id, managers[1].id);
+  if (managers.length >= 2) runRivalryCompare(aSel.value, bSel.value);
 }
 
 function runRivalryCompare(aId, bId) {
@@ -3842,7 +3853,7 @@ function runRivalryCompare(aId, bId) {
 
   const result = $('#rivalry-result');
   if (!games.length) {
-    result.innerHTML = `<div class="card">${empty('No completed head-to-head matchups found between these managers across 2022-2025.')}</div>`;
+    result.innerHTML = `<div class="card">${empty(`No completed head-to-head matchups found between these managers since ${VaultEngine.years(state.history)[0] || 'the start'}.`)}</div>`;
     return;
   }
 
@@ -3895,7 +3906,8 @@ const CHART_COLORS = [
 function renderDynastyArcChart() {
   const canvas = $('#arc-chart');
   if (!canvas || typeof Chart === 'undefined') return;
-  const years = Object.keys(state.history).map(Number).sort();
+  // A season still in its early weeks would look like a crash, so it waits.
+  const years = VaultEngine.years(state.history).filter((y) => fullSeason(state.history[y]));
   const managers = getAllManagers();
 
   const datasets = managers.map((m, i) => {
@@ -3963,7 +3975,7 @@ function renderResumesTiles() {
     renderManagerResumeCard(tile.dataset.memberId);
   };
   if (state.selectedResumeMemberId) renderManagerResumeCard(state.selectedResumeMemberId);
-  else { state.selectedResumeMemberId = managers[0].id; renderResumesTiles(); }
+  else { state.selectedResumeMemberId = myManagerId() || managers[0].id; renderResumesTiles(); }
 }
 
 function computeResume(memberId) {
@@ -3982,10 +3994,9 @@ function computeResume(memberId) {
     wins += rec.wins || 0;
     losses += rec.losses || 0;
     ties += rec.ties || 0;
-    totalPts += rec.pointsFor || 0;
-    const finish = t.rankCalculatedFinal || t.playoffSeed || 99;
-    if (finish > 0 && finish < bestFinish) bestFinish = finish;
-    if (finish > worstFinish) worstFinish = finish;
+    const finish = VaultEngine.finish(season, t);
+    if (finish && finish < bestFinish) bestFinish = finish;
+    if (finish && finish > worstFinish) worstFinish = finish;
 
     (season.schedule || []).forEach((m) => {
       const isHome = m.home?.teamId === t.id;
@@ -3995,6 +4006,7 @@ function computeResume(memberId) {
       const oppPts = isHome ? (m.away?.totalPoints || 0) : (m.home?.totalPoints || 0);
       if (myPts === 0 && oppPts === 0) return;
       weeks++;
+      totalPts += myPts; // ESPN's season total skips the playoffs, so add up the games
       if (myPts >= 100) centuryGames++;
       if (myPts - oppPts >= 50) blowouts++;
     });
@@ -4009,10 +4021,10 @@ function computeResume(memberId) {
   Object.values(state.history).forEach((season) => {
     const t = teamInSeasonByMember(season, memberId);
     if (!t) return;
-    const finish = t.rankCalculatedFinal || t.playoffSeed || 99;
+    const finish = VaultEngine.finish(season, t);
     if (finish === 1) championYears.push(season.seasonId);
     if (finish >= 1 && finish <= 3) top3Years.push(season.seasonId);
-    if (finish >= 11) sackoYears.push(season.seasonId);
+    if (VaultEngine.inSacko(season, t)) sackoYears.push(season.seasonId);
   });
 
   // Achievement badges — now tagged with `years` for tooltip rendering
@@ -4242,7 +4254,7 @@ function renderManagerResumeCard(memberId) {
         <div class="resume-stat"><div class="label">Avg Pts/Wk</div><div class="val">${r.ppw.toFixed(1)}</div></div>
         <div class="resume-stat"><div class="label">Century Games</div><div class="val">${r.centuryGames}</div></div>
         <div class="resume-stat"><div class="label">Best Finish</div><div class="val">${r.bestFinish < 99 ? '#' + r.bestFinish : '—'}</div></div>
-        <div class="resume-stat"><div class="label">Worst Finish</div><div class="val">${r.worstFinish || '—'}</div></div>
+        <div class="resume-stat"><div class="label">Worst Finish</div><div class="val">${r.worstFinish ? '#' + r.worstFinish : '—'}</div></div>
       </div>
 
       <div class="nemesis-row">
@@ -6263,13 +6275,13 @@ function lastCompletedWeek() {
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 
 // All-time regular + playoff record between two current teams' managers,
-// from past seasons (history.json). Null when they've never met.
+// from every saved season. Null when they've never met.
 function allTimeSeries(teamIdA, teamIdB, h2h) {
   const a = teamById(teamIdA), b = teamById(teamIdB);
   const cell = h2h?.matrix?.[a?.ownerIds?.[0]]?.[b?.ownerIds?.[0]];
   if (!cell || !(cell.wins + cell.losses + cell.ties)) return null;
   const lead = cell.wins === cell.losses ? 'series tied' : `${(cell.wins > cell.losses ? a.name : b.name).trim()} leads`;
-  return `${lead} ${Math.max(cell.wins, cell.losses)}-${Math.min(cell.wins, cell.losses)}${cell.ties ? `-${cell.ties}` : ''} (${CONFIG.SEASON - 4}-${CONFIG.SEASON - 1} seasons)`;
+  return `${lead} ${Math.max(cell.wins, cell.losses)}-${Math.min(cell.wins, cell.losses)}${cell.ties ? `-${cell.ties}` : ''} (${VaultEngine.span(state.history)}${state.history[CONFIG.SEASON] ? `, ${CONFIG.SEASON} counted through week ${state.history[CONFIG.SEASON].throughWeek}` : ''})`;
 }
 
 /* Everything the recap writer needs for one week: final scores, every
@@ -6801,15 +6813,8 @@ function historicalCareerArcHTML(playerId) {
         }
       }
     }
-    // V2.5: PPG sanity fix. Some historical playerMap rows show weeksPlayed=1
-    // with a full-season points stack (>40), which yields absurd PPG values like
-    // 240.0. When we detect that pattern, normalize to a 14-week regular season.
-    const REG_SEASON_WEEKS = 14;
-    let weeks = meta.weeksPlayed || 0;
-    const total = meta.seasonPoints != null ? meta.seasonPoints : null;
-    if (weeks === 1 && total != null && total > 40) {
-      weeks = REG_SEASON_WEEKS;
-    }
+    const weeks = meta.weeksPlayed || 0;
+    const total = meta.seasonPoints ?? null;
     const ppg = (total != null && weeks > 0) ? total / weeks : null;
     rows.push({ year, owner: ownerLabel, total, weeks, ppg });
   });
@@ -6987,6 +6992,7 @@ function computeManagerLedger() {
   return managers.map((m) => {
     let wins = 0, losses = 0, ties = 0;
     let careerPF = 0, careerPA = 0;
+    let fullPF = 0, fullPA = 0, fullSeasons = 0; // averages skip a season that just started
     let allTimeHigh = -Infinity, allTimeLow = Infinity;
     let weekly = [];  // every single-week score across all years
     let seasons = 0;
@@ -7001,6 +7007,7 @@ function computeManagerLedger() {
       wins += yrWins; losses += yrLosses; ties += yrTies;
       careerPF += rec.pointsFor || 0;
       careerPA += rec.pointsAgainst || 0;
+      if (fullSeason(season)) { fullSeasons++; fullPF += rec.pointsFor || 0; fullPA += rec.pointsAgainst || 0; }
 
       let yrWeekly = [];
       (season.schedule || []).forEach((g) => {
@@ -7036,8 +7043,8 @@ function computeManagerLedger() {
       winPct,
       careerPF, careerPA,
       careerPPG,
-      avgPF: seasons ? careerPF / seasons : 0,
-      avgPA: seasons ? careerPA / seasons : 0,
+      avgPF: fullSeasons ? fullPF / fullSeasons : 0,
+      avgPA: fullSeasons ? fullPA / fullSeasons : 0,
       allTimeHigh: allTimeHigh === -Infinity ? 0 : allTimeHigh,
       allTimeLow: allTimeLow === Infinity ? 0 : allTimeLow,
       weekly,
@@ -7439,9 +7446,7 @@ function wireAllPlayManagerSelect() {
   if (sel.dataset.wired) return;
   const managers = getAllManagers();
   sel.innerHTML = managers.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(memberLabel(m))}</option>`).join('');
-  // Default to my team's manager if known, else first manager
-  const myManagerId = teamById(state.myTeamId)?.owner;
-  const defaultId = managers[0]?.id;
+  const defaultId = myManagerId() || managers[0]?.id;
   sel.value = defaultId;
   sel.onchange = () => renderAllPlayRealityChart(sel.value);
   sel.dataset.wired = '1';
@@ -7665,7 +7670,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.45.0';
+const BUILD_ID = '1.46.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

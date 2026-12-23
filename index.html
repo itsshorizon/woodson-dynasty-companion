@@ -16,13 +16,13 @@
   <!-- ?v= must match version.json on every release. A new page then can't pick
        up last release's CSS/JS from the browser's HTTP cache (GitHub Pages
        caches files ~10 min), which used to mix old and new code. -->
-  <link rel="stylesheet" href="styles.css?v=1.45.0" />
-  <link rel="stylesheet" href="compact.css?v=1.45.0" />
-  <link rel="stylesheet" href="simple.css?v=1.45.0" />
-  <link rel="stylesheet" href="edge.css?v=1.45.0" />
-  <link rel="stylesheet" href="wrapped.css?v=1.45.0" />
+  <link rel="stylesheet" href="styles.css?v=1.46.0" />
+  <link rel="stylesheet" href="compact.css?v=1.46.0" />
+  <link rel="stylesheet" href="simple.css?v=1.46.0" />
+  <link rel="stylesheet" href="edge.css?v=1.46.0" />
+  <link rel="stylesheet" href="wrapped.css?v=1.46.0" />
   <!-- Chart.js 4.4.1, served from this repo so charts work offline and inside a native app shell. -->
-  <script src="vendor/chart.umd.js?v=1.45.0"></script>
+  <script src="vendor/chart.umd.js?v=1.46.0"></script>
 </head>
 <body>
   <!-- Top ambient light bar — color pulses to active tab accent -->
@@ -298,7 +298,7 @@
 
       <!-- League-wide Extremes Record Book + All-Play toggle -->
       <div class="card" id="extremes-card">
-        <h2>Record Book · 2022–2025</h2>
+        <h2>Record Book · <span class="hist-span"></span></h2>
         <div class="extremes-grid" id="extremes-grid"></div>
         <div class="allplay-wrap">
           <button class="btn-ghost" id="allplay-toggle">Show All-Play Standings</button>
@@ -308,7 +308,7 @@
 
       <div class="card" id="trauma-ledger-card">
         <h2>📉 The Historical Trauma Ledger</h2>
-        <p class="chart-sub">All-time bad beats and great escapes across 2022–2025.</p>
+        <p class="chart-sub">All-time bad beats and great escapes, <span class="hist-span"></span>.</p>
         <div class="trauma-split">
           <div class="trauma-col">
             <h3 class="trauma-h trauma-bad">💔 Top 5 Bad Beats</h3>
@@ -341,12 +341,7 @@
       
 
         <!-- Draft Time Machine -->
-        <div class="segmented" id="tm-year-toggle">
-          <button data-year="2025" class="seg-btn active">2025</button>
-          <button data-year="2024" class="seg-btn">2024</button>
-          <button data-year="2023" class="seg-btn">2023</button>
-          <button data-year="2022" class="seg-btn">2022</button>
-        </div>
+        <div class="segmented" id="tm-year-toggle"></div>
         <div class="card chart-card" id="steals-busts-card">
           <h2>Steals &amp; Busts</h2>
           <p class="chart-sub">X = Overall pick · Y = Season fantasy points. Lower-left = early bust, upper-right = late steal.</p>
@@ -375,7 +370,7 @@
       <div class="vault-section" id="vault-managers" hidden>
         <div class="card chart-card" id="dynasty-arc-card">
           <h2>All-Time Dynasty Arc</h2>
-          <p class="chart-sub">Each manager's season Points For from 2022–2025. Click a name in the legend to toggle.</p>
+          <p class="chart-sub">Each manager's season Points For, <span class="hist-span"></span>. Click a name in the legend to toggle.</p>
           <div class="chart-wrap chart-tall"><canvas id="arc-chart"></canvas></div>
         </div>
         <div class="resume-grid" id="resume-tiles"></div>
@@ -384,7 +379,7 @@
 
         <!-- Career Ledger Table -->
         <div class="card">
-          <h2>Historical Manager Index · 2022–2025</h2>
+          <h2>Historical Manager Index · <span class="hist-span"></span></h2>
           <p class="chart-sub">Lifetime ledger across every season. Click any column header to re-rank.</p>
           <div class="manager-index-wrap">
             <table class="manager-index">
@@ -412,10 +407,6 @@
           <div class="playback-controls" id="luck-playback">
             <select id="luck-playback-year">
               <option value="">All-Time</option>
-              <option value="2022">2022 Season</option>
-              <option value="2023">2023 Season</option>
-              <option value="2024">2024 Season</option>
-              <option value="2025">2025 Season</option>
             </select>
             <button class="playback-btn" id="luck-playback-btn" disabled>▶ Play</button>
             <input type="range" id="luck-playback-slider" min="1" max="14" value="14" disabled />
@@ -444,7 +435,7 @@
       <!-- Sub: Master Player Index (unchanged) -->
       <div class="vault-section" id="vault-playerindex" hidden>
         <div class="card">
-          <h2>Master Player Index · 2022–2025</h2>
+          <h2>Master Player Index · <span class="hist-span"></span></h2>
           <p class="chart-sub">Lifetime ledger of every player who's been rostered. Click any row for their full profile.</p>
           <div class="player-index-controls">
             <input type="search" id="player-index-search" placeholder="Search by name..." />
@@ -578,8 +569,8 @@
         <section class="docs-section">
           <h3 class="docs-h">🔄 End-of-Season Rollover Checklist</h3>
           <ol class="docs-steps">
-            <li><b>Update <code>history.json</code></b> — Scrape the final season standings and points, then manually append the new year's data block into the static JSON file so the Vault graphs update automatically. (Run <code>node scrape-history.js</code> with the new year added to the <code>YEARS</code> array.)</li>
-            <li><b>Bump <code>CONFIG.SEASON</code></b> — Open <code>app.js</code> and update <code>CONFIG.SEASON</code> (e.g. from <code>2026</code> to <code>2027</code>) to point the live ESPN API at the new season slate.</li>
+            <li><b>Check the Vault</b>: the season saves itself every day, including final places. After the title game, open the Vault and make sure this year's champion shows on their manager page. No scraping needed.</li>
+            <li><b>Bump <code>CONFIG.SEASON</code></b> — Open <code>app.js</code> and update <code>CONFIG.SEASON</code> (e.g. from <code>2026</code> to <code>2027</code>) to point the live ESPN API at the new season slate. Do the same for the <code>SEASON</code> default in <code>pipeline/build-season.js</code>.</li>
             <li><b>Reset the Stein database</b> — Open the Google Sheet. Archive the old rows, then clear the rows inside the <code>trades</code>, <code>trade_block</code>, and <code>newsletter</code> tabs to provide a clean slate for the new year.</li>
           </ol>
         </section>
@@ -716,30 +707,31 @@
   <div class="toast" id="toast"></div>
 
   <!-- This league's own settings; everything after it can read LEAGUE -->
-  <script src="league.js?v=1.45.0"></script>
-  <script src="usage-engine.js?v=1.45.0"></script>
-  <script src="usage.js?v=1.45.0"></script>
-  <script src="select.js?v=1.45.0"></script>
-  <script src="playoff-engine.js?v=1.45.0"></script>
-  <script src="td-engine.js?v=1.45.0"></script>
-  <script src="story-engine.js?v=1.45.0"></script>
-  <script src="update-check.js?v=1.45.0"></script>
-  <script src="app.js?v=1.45.0"></script>
-  <script src="td-luck.js?v=1.45.0"></script>
-  <script src="trade-engine.js?v=1.45.0"></script>
-  <script src="trade-calc.js?v=1.45.0"></script>
-  <script src="research-engine.js?v=1.45.0"></script>
-  <script src="research.js?v=1.45.0"></script>
+  <script src="league.js?v=1.46.0"></script>
+  <script src="usage-engine.js?v=1.46.0"></script>
+  <script src="usage.js?v=1.46.0"></script>
+  <script src="vault-engine.js?v=1.46.0"></script>
+  <script src="select.js?v=1.46.0"></script>
+  <script src="playoff-engine.js?v=1.46.0"></script>
+  <script src="td-engine.js?v=1.46.0"></script>
+  <script src="story-engine.js?v=1.46.0"></script>
+  <script src="update-check.js?v=1.46.0"></script>
+  <script src="app.js?v=1.46.0"></script>
+  <script src="td-luck.js?v=1.46.0"></script>
+  <script src="trade-engine.js?v=1.46.0"></script>
+  <script src="trade-calc.js?v=1.46.0"></script>
+  <script src="research-engine.js?v=1.46.0"></script>
+  <script src="research.js?v=1.46.0"></script>
   <!-- Research > Edge modules: each file registers itself with rsEdgeRegister (research.js) -->
-  <script src="edge-gap.js?v=1.45.0"></script>
-  <script src="edge-risers.js?v=1.45.0"></script>
-  <script src="edge-leverage.js?v=1.45.0"></script>
-  <script src="activity-engine.js?v=1.45.0"></script>
-  <script src="social.js?v=1.45.0"></script>
-  <script src="push-engine.js?v=1.45.0"></script>
-  <script src="push.js?v=1.45.0"></script>
-  <script src="simple.js?v=1.45.0"></script>
-  <script src="wrapped-engine.js?v=1.45.0"></script>
-  <script src="wrapped.js?v=1.45.0"></script>
+  <script src="edge-gap.js?v=1.46.0"></script>
+  <script src="edge-risers.js?v=1.46.0"></script>
+  <script src="edge-leverage.js?v=1.46.0"></script>
+  <script src="activity-engine.js?v=1.46.0"></script>
+  <script src="social.js?v=1.46.0"></script>
+  <script src="push-engine.js?v=1.46.0"></script>
+  <script src="push.js?v=1.46.0"></script>
+  <script src="simple.js?v=1.46.0"></script>
+  <script src="wrapped-engine.js?v=1.46.0"></script>
+  <script src="wrapped.js?v=1.46.0"></script>
 </body>
 </html>

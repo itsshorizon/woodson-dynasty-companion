@@ -1,9 +1,10 @@
 {
-  "version": "1.45.0",
-  "title": "🗳️ You Get a Say",
+  "version": "1.46.0",
+  "title": "🏛️ The Vault, Fixed",
   "notes": [
-    "🗳️ Quick poll: three questions about what you use and what gets in your way.",
-    "📊 The app now counts which screens and buttons get used, by team, so we improve the right things. It never records what you write.",
-    "🔒 Don't want to be counted? Turn it off in Settings. The privacy page explains exactly what is saved."
+    "🏛️ 2026 is in the Vault now, and it updates every day: records, rivalries, manager pages, drafts and players.",
+    "🎯 Player averages, highs and lows are now real. They were built from one week of data before.",
+    "👀 Manager names are readable again, and your own page opens first.",
+    "🧹 Two empty accounts are gone, and last place counts in the 10-team years too."
   ]
 }
