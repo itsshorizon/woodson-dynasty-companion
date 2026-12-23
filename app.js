@@ -1105,33 +1105,43 @@ function winProbBar(m, big = false) {
 }
 
 /* ----------------------- Game flow chart -----------------------
- * Both teams' scores over the week, with the projected finish dashed on the
- * right and a win % strip underneath. Time is "compressed": a gap longer than
- * 40 minutes (overnight, between game windows) collapses, so Thursday,
- * Sunday and Monday sit side by side instead of the chart being mostly empty.
- * Drag across it to scrub.
+ * The whole week, laid out by kickoff (flow-engine.js): solid is what has
+ * happened, dashed is how the projections play out from here. Lead view plots
+ * the margin around zero; Scores view plots both totals. Drag to scrub.
  * -------------------------------------------------------------- */
-const GF_GAP = 40 * 60 * 1000;
 let gfLast = null; // series behind the chart on screen, for scrubbing
+const GF_VIEW_KEY = 'wcc-gf-view';
+const gfView = () => (readStore(GF_VIEW_KEY, 'lead') === 'scores' ? 'scores' : 'lead');
 
-// [{ t, a, b, wp }] with a/b/wp from the first side's point of view.
-function gameFlowSeries(m) {
+// Both lineups' starters in the shape flow-engine.js reads.
+function flowStarters(m) {
+  const box = state.boxscores[m.week];
+  if (!box) return [];
+  return sidesOf(m).flatMap((s, i) => (box.byTeam[m[s].teamId] || [])
+    .filter((p) => p.slot !== 'BE' && p.slot !== 'IR')
+    .map((p) => {
+      const g = nflGameFor(p, m.week);
+      const kick = g ? Date.parse(g.date) : NaN;
+      return {
+        id: p.id, name: p.name, pos: p.pos, slot: p.slot, side: i ? 'b' : 'a',
+        pts: p.pts || 0, proj: p.projPre || 0,
+        kick: Number.isFinite(kick) ? kick : null, state: g?.state || 'pre', left: gameLeft(g),
+      };
+    }));
+}
+
+function matchupFlow(m) {
   const [first, second] = sidesOf(m);
   const homeFirst = first === 'home';
-  const rows = (wpHistory(m.week)[matchupKey(m)] || []).filter((e) => e.length >= 4);
-  const pts = rows.map(([t, wp, hs, as]) => ({ t, a: homeFirst ? hs : as, b: homeFirst ? as : hs, wp: homeFirst ? wp : 100 - wp }));
-  const wpNow = m[first].winProb != null ? Math.round(m[first].winProb * 100)
-    : m.winner === winnerCode(first) ? 100 : m.winner === winnerCode(second) ? 0 : 50;
-  const now = { t: Date.now(), a: m[first].score, b: m[second].score, wp: wpNow };
-  const last = pts[pts.length - 1];
-  if (!last || Math.abs(last.a - now.a) > 0.005 || Math.abs(last.b - now.b) > 0.005) {
-    // A past week: the reading is the final, so it lands right after the last one.
-    if (m.week !== state.currentWeek) now.t = (last?.t ?? now.t) + 1;
-    pts.push(now);
-  }
-  // Start from kickoff (0–0) even when the first reading came mid-game.
-  if (pts[0].a > 0 || pts[0].b > 0) pts.unshift({ t: pts[0].t - GF_GAP, a: 0, b: 0, wp: pts[0].wp, origin: true });
-  return pts;
+  const readings = (wpHistory(m.week)[matchupKey(m)] || []).filter((e) => e.length >= 4)
+    .map(([t, wp, hs, as]) => ({ t, a: homeFirst ? hs : as, b: homeFirst ? as : hs, wp: homeFirst ? wp : 100 - wp }));
+  const over = m.winner !== 'UNDECIDED' || m.week !== state.currentWeek;
+  const wp = m[first].winProb != null ? pct(m[first].winProb) : undefined;
+  return FlowEngine.flow({
+    starters: flowStarters(m), readings, over,
+    now: { t: Date.now(), a: m[first].score, b: m[second].score, wp },
+    projA: over ? null : m[first].proj, projB: over ? null : m[second].proj,
+  });
 }
 
 // Monotone cubic through the points, so the line never overshoots a score.
@@ -1157,121 +1167,105 @@ function smoothPath(xy) {
 }
 
 const teamTag = (t) => escapeHtml(t.abbrev || (t.name || '').slice(0, 4).toUpperCase());
+const dayShort = (t) => new Date(t).toLocaleDateString([], { weekday: 'short' });
 
 function gameFlowHTML(m) {
   const [first, second] = sidesOf(m);
   const ta = teamById(m[first].teamId) || BYE_TEAM, tb = teamById(m[second].teamId) || BYE_TEAM;
-  const pts = gameFlowSeries(m);
-  const undecided = m.winner === 'UNDECIDED';
-  const projA = undecided ? m[first].proj : null, projB = undecided ? m[second].proj : null;
-  const showProj = projA != null && projB != null && m.week === state.currentWeek;
+  const f = matchupFlow(m);
+  gfLast = null;
+  if (!f) {
+    const why = state.fsBusy ? 'Loading the week…' : !nflLoaded(m.week) ? 'The NFL schedule didn\'t load. This fills in when it does.' : '';
+    return why ? `<section class="gf"><div class="gf-h"><span class="gf-title">Game flow</span></div><div class="gf-wait">${why}</div></section>` : '';
+  }
+  const { past, future, wins, span } = f;
+  const view = gfView();
+  const all = [...past, ...future];
+  const end = past[past.length - 1];
+  const last = all[all.length - 1];
+  const W = 600, H = 200, PAD = 10;
+  const X = (u) => (u / span) * W;
 
-  // Compressed time → x units, with a day label wherever a long gap was cut.
-  let u = 0;
-  const breaks = [];
-  pts.forEach((p, i) => {
-    if (i) {
-      const gap = p.t - pts[i - 1].t;
-      u += Math.min(gap, GF_GAP);
-      if (gap > 3 * 3600 * 1000 && !pts[i - 1].origin) breaks.push(u);
-    }
-    p.u = u;
+  // Value scale: a margin around zero, or two totals from zero.
+  const lead = view === 'lead';
+  const hi = lead ? Math.max(8, ...all.map((p) => p.a - p.b)) * 1.12 : Math.max(10, ...all.map((p) => Math.max(p.a, p.b))) * 1.05;
+  const lo = lead ? -Math.max(8, ...all.map((p) => p.b - p.a)) * 1.12 : 0;
+  const Y = (v) => H - PAD - ((v - lo) / (hi - lo)) * (H - PAD * 2);
+  const step = [5, 10, 20, 25, 50].find((s) => (hi - lo) / s <= 5) || 50;
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v < hi; v += step) if (v) ticks.push(v);
+
+  const line = (pts, val) => smoothPath(pts.map((p) => [X(p.u), Y(val(p))]));
+  const rest = future.length ? [end, ...future] : [];
+  const area = (pts, val) => (pts.length < 2 ? '' : `${line(pts, val)} L${X(pts[pts.length - 1].u).toFixed(1)},${Y(0).toFixed(1)} L${X(pts[0].u).toFixed(1)},${Y(0).toFixed(1)} Z`);
+  const margin = (p) => p.a - p.b, sa = (p) => p.a, sb = (p) => p.b;
+
+  // One label per day; a divider where the day changes.
+  const days = [];
+  wins.forEach((w) => {
+    const d = dayShort(w.start), u0 = f.u(w.start), u1 = f.u(w.end), prev = days[days.length - 1];
+    if (prev?.d === d) prev.u1 = u1; else days.push({ d, u0, u1 });
   });
-  const span = u || 1;
-  const projU = showProj ? span * 0.22 : 0;
-  const W = 600, H = 170, SH = 44, PAD = 8;
-  const X = (uu) => (uu / (span + projU)) * W;
-  const top = Math.max(10, ...pts.map((p) => Math.max(p.a, p.b)), showProj ? Math.max(projA, projB) : 0) * 1.08;
-  const Y = (v) => H - PAD - (v / top) * (H - PAD * 2);
-  const xyA = pts.map((p) => [X(p.u), Y(p.a)]), xyB = pts.map((p) => [X(p.u), Y(p.b)]);
-  const lineA = smoothPath(xyA), lineB = smoothPath(xyB);
-  const area = (line, xy) => `${line} L${xy[xy.length - 1][0].toFixed(1)},${H} L${xy[0][0].toFixed(1)},${H} Z`;
-  const end = pts[pts.length - 1];
-  const ex = X(end.u);
 
-  // Grid: a few round score lines.
-  const step = [10, 20, 25, 50].find((s) => top / s <= 5) || 50;
-  const grid = [];
-  for (let v = step; v < top; v += step) grid.push(`<line x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="gf-grid" />`);
+  const pctX = (u) => `${(u / span * 100).toFixed(2)}%`;
+  const pctY = (v) => `${(Y(v) / H * 100).toFixed(2)}%`;
+  gfLast = {
+    key: matchupKey(m), pts: all, xs: all.map((p) => p.u / span), week: m.week, ta, tb, teamA: m[first].teamId, teamB: m[second].teamId, wins,
+    ya: all.map((p) => Y(lead ? margin(p) : p.a) / H), yb: all.map((p) => Y(lead ? margin(p) : p.b) / H),
+  };
 
-  // Win % strip: the first side's share above the middle, the other's below.
-  const wpXY = pts.map((p) => [X(p.u), SH - (p.wp / 100) * SH]);
-  const wpLine = smoothPath(wpXY);
-  const wpArea = `${wpLine} L${wpXY[wpXY.length - 1][0].toFixed(1)},${SH / 2} L${wpXY[0][0].toFixed(1)},${SH / 2} Z`;
+  const svg = lead ? `
+          <clipPath id="gf-up"><rect x="0" y="0" width="${W}" height="${Y(0).toFixed(1)}" /></clipPath>
+          <clipPath id="gf-dn"><rect x="0" y="${Y(0).toFixed(1)}" width="${W}" height="${(H - Y(0)).toFixed(1)}" /></clipPath>
+          ${[['a', 'gf-up'], ['b', 'gf-dn']].map(([k, clip]) => `<g clip-path="url(#${clip})">
+            <path d="${area(rest, margin)}" class="gf-fill ${k} soft" /><path d="${area(past, margin)}" class="gf-fill ${k}" />
+            <path d="${line(rest, margin)}" class="gf-proj ${k}" /><path d="${line(past, margin)}" class="gf-line ${k}" /></g>`).join('')}
+          <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="gf-zero" />` : `
+          <path d="${line(rest, sb)}" class="gf-proj b" /><path d="${line(rest, sa)}" class="gf-proj a" />
+          <path d="${line(past, sb)}" class="gf-line b" /><path d="${line(past, sa)}" class="gf-line a" />`;
+  const dot = (k, v, team) => `<i class="gf-dot ${k} ${bumpCls(`t${team}`)}" style="left:${pctX(end.u)};top:${pctY(v)}"></i>`;
+  const dots = lead ? dot(end.a >= end.b ? 'a' : 'b', margin(end), end.a >= end.b ? m[first].teamId : m[second].teamId)
+    : dot('b', end.b, m[second].teamId) + dot('a', end.a, m[first].teamId);
 
-  // Headline numbers.
-  let changes = 0, leader = 0, bigA = 0, bigB = 0;
-  pts.forEach((p) => {
-    const lead = Math.sign(Math.round((p.a - p.b) * 100));
-    if (lead && leader && lead !== leader) changes++;
-    if (lead) leader = lead;
-    bigA = Math.max(bigA, p.a - p.b);
-    bigB = Math.max(bigB, p.b - p.a);
-  });
+  // Headline and facts.
+  const by = (v, word) => (Math.abs(v) < 0.05 ? 'Dead even' : `<b>${teamTag(v > 0 ? ta : tb)}</b> ${word} ${Math.abs(v).toFixed(1)}`);
+  const started = past.length > 1;
+  const head = !future.length ? by(margin(end), started && m.winner === 'UNDECIDED' && m.week === state.currentWeek ? 'up' : 'won by')
+    : started ? `${by(margin(end), 'up')} now, projected ${by(margin(last), 'by')}` : `Projected ${by(margin(last), 'by')}`;
+  const L = FlowEngine.leads(started ? past : all);
   const facts = [
-    `${changes} lead change${changes === 1 ? '' : 's'}`,
-    bigA >= 0.05 ? `${teamTag(ta)} led by ${bigA.toFixed(1)}` : '',
-    bigB >= 0.05 ? `${teamTag(tb)} led by ${bigB.toFixed(1)}` : '',
+    `${L.changes} ${started ? '' : 'projected '}lead change${L.changes === 1 ? '' : 's'}`,
+    L.bigA >= 0.05 ? `${teamTag(ta)} max +${L.bigA.toFixed(1)}` : '',
+    L.bigB >= 0.05 ? `${teamTag(tb)} max +${L.bigB.toFixed(1)}` : '',
   ].filter(Boolean).join(' · ');
-
-  const pctX = (x) => `${(x / W * 100).toFixed(2)}%`;
-  const pctY = (y) => `${(y / H * 100).toFixed(2)}%`;
-  gfLast = { key: matchupKey(m), pts, xs: pts.map((p) => X(p.u) / W), ya: pts.map((p) => Y(p.a) / H), yb: pts.map((p) => Y(p.b) / H), week: m.week, ta, tb, teamA: m[first].teamId, teamB: m[second].teamId };
-  const thin = pts.length <= 2;
 
   return `
     <section class="gf" aria-label="Game flow">
       <div class="gf-h">
         <span class="gf-title">Game flow</span>
-        <span class="gf-key"><i class="ka"></i>${teamTag(ta)} <i class="kb"></i>${teamTag(tb)}${showProj ? ' <i class="kp"></i>Proj' : ''}</span>
+        <span class="gf-views" role="group" aria-label="Chart view">
+          ${[['lead', 'Lead'], ['scores', 'Scores']].map(([v, label]) => `<button type="button" data-gf-view="${v}" aria-pressed="${v === view}">${label}</button>`).join('')}
+        </span>
       </div>
+      <div class="gf-head">${head}</div>
       <div class="gf-plot" data-gf="${matchupKey(m)}">
         <svg class="gf-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="gf-ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gf-ga0" /><stop offset="1" class="gf-ga1" /></linearGradient>
-            <linearGradient id="gf-gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gf-gb0" /><stop offset="1" class="gf-gb1" /></linearGradient>
-          </defs>
-          ${grid.join('')}
-          ${breaks.map((b) => `<line x1="${X(b).toFixed(1)}" x2="${X(b).toFixed(1)}" y1="0" y2="${H}" class="gf-break" />`).join('')}
-          ${showProj ? `<rect x="${ex.toFixed(1)}" y="0" width="${(W - ex).toFixed(1)}" height="${H}" class="gf-future" />` : ''}
-          <path d="${area(lineB, xyB)}" fill="url(#gf-gb)" />
-          <path d="${area(lineA, xyA)}" fill="url(#gf-ga)" />
-          ${showProj ? `
-            <line x1="${ex.toFixed(1)}" y1="${Y(end.b).toFixed(1)}" x2="${W}" y2="${Y(projB).toFixed(1)}" class="gf-proj b" />
-            <line x1="${ex.toFixed(1)}" y1="${Y(end.a).toFixed(1)}" x2="${W}" y2="${Y(projA).toFixed(1)}" class="gf-proj a" />` : ''}
-          <path d="${lineB}" class="gf-line b" />
-          <path d="${lineA}" class="gf-line a" />
+          ${ticks.map((v) => `<line x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="gf-grid" />`).join('')}
+          ${days.slice(1).map((d) => `<line x1="${X(d.u0).toFixed(1)}" x2="${X(d.u0).toFixed(1)}" y1="0" y2="${H}" class="gf-break" />`).join('')}
+          ${svg}
         </svg>
-        ${grid.length ? `<span class="gf-ylbl" style="top:${pctY(Y(step))}">${step}</span>` : ''}
-        ${breaks.map((b) => {
-          const p = pts.find((q) => q.u === b);
-          return `<span class="gf-day" style="left:${pctX(X(b))}">${p ? new Date(p.t).toLocaleDateString([], { weekday: 'short' }) : ''}</span>`;
-        }).join('')}
-        <i class="gf-dot b ${bumpCls(`t${m[second].teamId}`)}" style="left:${pctX(ex)};top:${pctY(Y(end.b))}"></i>
-        <i class="gf-dot a ${bumpCls(`t${m[first].teamId}`)}" style="left:${pctX(ex)};top:${pctY(Y(end.a))}"></i>
-        ${showProj ? `
-          <span class="gf-plbl a" style="top:${pctY(Y(projA))}">${projA.toFixed(1)}</span>
-          <span class="gf-plbl b" style="top:${pctY(Y(projB))}">${projB.toFixed(1)}</span>` : ''}
-        ${thin ? `<span class="gf-empty">${m.week === state.currentWeek ? 'Fills in as scores change while the app is open' : 'Final score'}</span>` : ''}
+        ${ticks.map((v) => `<span class="gf-ylbl" style="top:${pctY(v)}">${lead ? '+' : ''}${Math.abs(v)}</span>`).join('')}
+        ${lead ? `<span class="gf-side t"><i class="a"></i>${teamTag(ta)} ahead</span><span class="gf-side b"><i class="b"></i>${teamTag(tb)} ahead</span>`
+    : `<span class="gf-side t"><i class="a"></i>${teamTag(ta)} <i class="b"></i>${teamTag(tb)}</span>`}
+        ${dots}
         <div class="gf-scrub" hidden><i class="gf-cursor"></i><i class="gf-sdot b"></i><i class="gf-sdot a"></i><div class="gf-tip"></div></div>
       </div>
-      <div class="gf-wp">
-        <svg viewBox="0 0 ${W} ${SH}" preserveAspectRatio="none" aria-hidden="true">
-          <clipPath id="gf-top"><rect x="0" y="0" width="${W}" height="${SH / 2}" /></clipPath>
-          <clipPath id="gf-bot"><rect x="0" y="${SH / 2}" width="${W}" height="${SH / 2}" /></clipPath>
-          <path d="${wpArea}" class="gf-wp-a" clip-path="url(#gf-top)" />
-          <path d="${wpArea}" class="gf-wp-b" clip-path="url(#gf-bot)" />
-          <line x1="0" x2="${W}" y1="${SH / 2}" y2="${SH / 2}" class="gf-mid" />
-          <path d="${wpLine}" class="gf-wp-line" />
-        </svg>
-        <span class="gf-wp-lbl t">${teamTag(ta)} ${end.wp}%</span>
-        <span class="gf-wp-lbl b">${teamTag(tb)} ${100 - end.wp}%</span>
-      </div>
+      <div class="gf-days">${days.map((d) => `<span style="left:${pctX(d.u0)};width:${pctX(d.u1 - d.u0)}">${escapeHtml(d.d)}</span>`).join('')}</div>
       <div class="gf-facts">${facts}<span>Drag to scrub</span></div>
     </section>`;
 }
 
-// Scrub: find the reading under the finger and show what changed there.
+// Scrub: find the point under the finger and show what is going on there.
 function gfScrub(plot, clientX) {
   if (!gfLast || plot.dataset.gf !== gfLast.key) return;
   const r = plot.getBoundingClientRect();
@@ -1279,22 +1273,128 @@ function gfScrub(plot, clientX) {
   let i = 0;
   gfLast.xs.forEach((x, j) => { if (Math.abs(x - fx) < Math.abs(gfLast.xs[i] - fx)) i = j; });
   const p = gfLast.pts[i], prev = gfLast.pts[i - 1];
-  const plays = prev ? playsFor(gfLast.week)
+  const plays = prev && !p.proj ? playsFor(gfLast.week)
     .filter((q) => q.t > prev.t && q.t <= p.t && (q.team === gfLast.teamA || q.team === gfLast.teamB))
     .sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 3) : [];
-  const when = p.origin ? 'Kickoff' : new Date(p.t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  // Ahead of now: who is on the field at that point.
+  const on = p.proj ? gfLast.wins.filter((w) => w.start < p.t && p.t <= w.end).flatMap((w) => w.starters)
+    .sort((x, y) => y.proj - x.proj).slice(0, 4) : [];
+  const when = p.start ? 'First kickoff' : new Date(p.t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const note = p.proj ? ' · projected' : p.est ? ' · estimated' : '';
+  const gap = p.a - p.b;
   const scrub = plot.querySelector('.gf-scrub');
   const tip = scrub.querySelector('.gf-tip');
   scrub.hidden = false;
   scrub.style.setProperty('--x', `${(gfLast.xs[i] * 100).toFixed(2)}%`);
-  scrub.classList.toggle('flip', gfLast.xs[i] > 0.6);
+  scrub.classList.toggle('flip', gfLast.xs[i] > 0.5);
   scrub.querySelector('.gf-sdot.a').style.top = `${(gfLast.ya[i] * 100).toFixed(2)}%`;
   scrub.querySelector('.gf-sdot.b').style.top = `${(gfLast.yb[i] * 100).toFixed(2)}%`;
+  scrub.querySelector('.gf-sdot.a').hidden = gfView() === 'lead' && gap < 0;
   tip.innerHTML = `
-    <div class="gf-tip-when">${escapeHtml(when)}</div>
+    <div class="gf-tip-when">${escapeHtml(when)}${note}</div>
     <div class="gf-tip-score"><b class="a">${teamTag(gfLast.ta)} ${p.a.toFixed(1)}</b><b class="b">${teamTag(gfLast.tb)} ${p.b.toFixed(1)}</b></div>
-    <div class="gf-tip-wp">${teamTag(gfLast.ta)} win ${p.wp}%</div>
-    ${plays.map((q) => `<div class="gf-tip-play ${q.team === gfLast.teamA ? 'a' : 'b'}">${escapeHtml(q.name)} <b>${q.d > 0 ? '+' : ''}${q.d.toFixed(1)}</b></div>`).join('')}`;
+    <div class="gf-tip-wp">${Math.abs(gap) < 0.05 ? 'Tied' : `${teamTag(gap > 0 ? gfLast.ta : gfLast.tb)} +${Math.abs(gap).toFixed(1)}`}${p.wp != null ? ` · ${teamTag(gfLast.ta)} win ${p.wp}%` : ''}</div>
+    ${plays.map((q) => `<div class="gf-tip-play ${q.team === gfLast.teamA ? 'a' : 'b'}">${escapeHtml(q.name)} <b>${q.d > 0 ? '+' : ''}${q.d.toFixed(1)}</b></div>`).join('')}
+    ${on.map((s) => `<div class="gf-tip-play ${s.side}">${escapeHtml(shortName(s.name))} <b>${s.proj.toFixed(1)}</b></div>`).join('')}`;
+}
+
+/* ----------------------- Week by window -----------------------
+ * Which starters play when, and what each side gets (or got) from it.
+ * -------------------------------------------------------------- */
+const faceHTML = (s) => `<span class="gw-face ${s.side}"><b>${escapeHtml(s.pos)}</b><img src="${CONFIG.ESPN_HEADSHOT}${s.id}.png" alt="" loading="lazy" onerror="this.remove()"></span>`;
+const lastName = (s) => (/D\/ST$/.test(s.name) ? s.name : s.name.split(' ').slice(1).join(' ') || s.name);
+function gameWindowsHTML(m) {
+  const starters = flowStarters(m);
+  const wins = FlowEngine.windows(starters);
+  if (!wins.length) return '';
+  const [first, second] = sidesOf(m);
+  const over = m.winner !== 'UNDECIDED' || m.week !== state.currentWeek;
+  const worth = (s) => (s.state === 'pre' ? (over ? 0 : s.proj) : s.pts + FlowEngine.remaining(s));
+  const idle = starters.filter((s) => s.kick == null);
+  const cell = (list, k, done, best) => {
+    const mine = list.filter((s) => s.side === k).sort((x, y) => worth(y) - worth(x));
+    if (!mine.length) return `<div class="gw-side ${k} none"><span class="gw-names">No one</span></div>`;
+    const total = mine.reduce((n, s) => n + worth(s), 0);
+    return `<div class="gw-side ${k}">
+        <div class="gw-top"><span class="gw-faces">${mine.slice(0, 4).map(faceHTML).join('')}</span><b class="${best === k ? 'lead' : ''} ${done ? '' : 'proj'}">${total.toFixed(1)}</b></div>
+        <span class="gw-names">${escapeHtml(mine.map(lastName).join(', '))}</span></div>`;
+  };
+  const row = (list, label, sub, cls, done) => {
+    const net = list.reduce((n, s) => n + (s.side === 'a' ? 1 : -1) * worth(s), 0);
+    const best = Math.abs(net) < 0.05 ? '' : net > 0 ? 'a' : 'b';
+    return `<li class="gw-row ${cls}">${cell(list, 'a', done, best)}<div class="gw-when"><b>${label}</b><small>${sub}</small></div>${cell(list, 'b', done, best)}</li>`;
+  };
+  return `
+    <section class="mini-card gw" aria-label="Who plays when">
+      <div class="mini-h">Who plays when <span class="gw-key">${teamTag(teamById(m[first].teamId) || BYE_TEAM)} · ${teamTag(teamById(m[second].teamId) || BYE_TEAM)}</span></div>
+      <ol>${wins.map((w) => {
+        const live = w.starters.some((s) => s.state === 'in'), done = over || w.starters.every((s) => s.state === 'post');
+        return row(w.starters, escapeHtml(dayShort(w.start)), live ? 'Live' : done ? 'Final' : escapeHtml(new Date(w.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })), live ? 'live' : done ? 'done' : '', done);
+      }).join('')}
+      ${idle.length && nflLoaded(m.week) ? row(idle, 'Bye', 'No game', 'idle', true) : ''}</ol>
+    </section>`;
+}
+
+/* ----------------------- What if -----------------------
+ * Pick any starter with points still coming, set his final, and see what it
+ * does to the win chance. Picks last until the screen closes.
+ * ------------------------------------------------------- */
+let wiPicks = {}, wiSel = null, wiDrag = false;
+function wiState(m) {
+  if (m.winner !== 'UNDECIDED' || m.week !== state.currentWeek) return null;
+  const [first, second] = sidesOf(m);
+  if (m[first].winProb == null || m[first].proj == null || m[second].proj == null) return null;
+  const starters = flowStarters(m);
+  const open = starters.filter((s) => FlowEngine.remaining(s) > 0).sort((x, y) => FlowEngine.remaining(y) - FlowEngine.remaining(x));
+  if (!open.length) return null;
+  const sel = open.find((s) => s.id === wiSel) || open.find((s) => s.side === 'a') || open[0];
+  return { starters, open, sel, winA: m[first].winProb, projA: m[first].proj, projB: m[second].proj, ta: teamById(m[first].teamId) || BYE_TEAM, tb: teamById(m[second].teamId) || BYE_TEAM };
+}
+const wiExpect = (s) => (s.state === 'in' ? s.pts : 0) + FlowEngine.remaining(s);
+function wiResultHTML(w) {
+  const r = FlowEngine.whatIf({ ...w, picks: wiPicks });
+  const now = pct(w.winA), then = pct(r.winA), d = then - now;
+  return `
+      <div class="wi-win"><b>${teamTag(w.ta)} ${then}%</b>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</span>` : ''}</div>
+      <div class="wp-bar"><i class="wi-a" style="width:${then}%"></i><i class="wi-b" style="width:${100 - then}%"></i><s style="left:${now}%"></s></div>
+      <div class="wi-final">${r.a.toFixed(1)} to ${r.b.toFixed(1)}</div>`;
+}
+function whatIfHTML(m) {
+  const w = wiState(m);
+  if (!w) return '';
+  const { sel } = w;
+  const val = wiPicks[sel.id] ?? wiExpect(sel);
+  const min = Math.min(0, Math.floor(sel.state === 'in' ? sel.pts : 0)), max = Math.max(40, Math.ceil(wiExpect(sel) * 2.2));
+  return `
+    <section class="mini-card wi" aria-label="What if">
+      <div class="mini-h">What if… ${Object.keys(wiPicks).length ? '<button type="button" data-wi-reset>Reset</button>' : '<span class="wi-hint">Pick a player, set a score</span>'}</div>
+      <div class="wi-strip">${w.open.map((s) => `
+        <button type="button" class="wi-p ${s.side} ${wiPicks[s.id] != null ? 'set' : ''}" data-wi="${s.id}" aria-pressed="${s === sel}">
+          ${faceHTML(s)}<span>${escapeHtml(lastName(s))}</span><small>${(wiPicks[s.id] ?? wiExpect(s)).toFixed(1)}</small></button>`).join('')}</div>
+      <label class="wi-set ${sel.side}"><span>${escapeHtml(sel.name)} finishes with <b>${val.toFixed(1)}</b></span>
+        <input type="range" class="wi-range" min="${sel.state === 'in' ? Math.max(min, Math.floor(sel.pts)) : 0}" max="${max}" step="0.5" value="${val}" aria-label="${escapeHtml(sel.name)} final points"></label>
+      <div class="wi-out">${wiResultHTML(w)}</div>
+    </section>`;
+}
+function wireWhatIf(body) {
+  body.addEventListener('input', (e) => {
+    if (!e.target.matches('.wi-range')) return;
+    const m = findMatchup(state.fsKey), w = m && wiState(m);
+    if (!w) return;
+    const v = Number(e.target.value);
+    wiSel = w.sel.id;
+    wiPicks[w.sel.id] = v;
+    $('.wi-set b', body).textContent = v.toFixed(1);
+    const chip = $(`[data-wi="${w.sel.id}"]`, body);
+    if (chip) { chip.classList.add('set'); $('small', chip).textContent = v.toFixed(1); }
+    $('.wi-out', body).innerHTML = wiResultHTML(w);
+  });
+  // A live redraw would pull the slider out from under a finger: hold it until release.
+  body.addEventListener('pointerdown', (e) => { if (e.target.matches('.wi-range')) wiDrag = true; });
+  ['pointerup', 'pointercancel'].forEach((ev) => body.addEventListener(ev, () => {
+    if (wiDrag) { wiDrag = false; setTimeout(() => { if (state.fsKey) renderMatchupFs(); }, 0); }
+  }));
+  body.addEventListener('change', (e) => { if (e.target.matches('.wi-range')) { wiDrag = false; renderMatchupFs(); } });
 }
 
 function wireGameFlow(root) {
@@ -1334,7 +1434,8 @@ function playsFeedHTML(m) {
   const a = m[first].teamId, b = m[second].teamId;
   const plays = playsFor(m.week).filter((q) => q.team === a || q.team === b).reverse();
   if (!plays.length) {
-    if (m.week !== state.currentWeek || m.winner !== 'UNDECIDED') return '';
+    // Nothing to say until a game is on.
+    if (m.week !== state.currentWeek || m.winner !== 'UNDECIDED' || !flowStarters(m).some((s) => s.state === 'in')) return '';
     return `
       <section class="plays">
         <div class="plays-h"><span>Scoring plays</span></div>
@@ -1365,33 +1466,39 @@ function playsFeedHTML(m) {
  * and what each side still needs. */
 const GROUPS = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'OP', 'K', 'DST'];
 function positionBarsHTML(m) {
-  const box = state.boxscores[m.week];
-  if (!box) return '';
-  const [first, second] = sidesOf(m);
-  const sum = (teamId) => {
+  const starters = flowStarters(m);
+  if (!starters.length) return '';
+  const over = m.winner !== 'UNDECIDED' || m.week !== state.currentWeek;
+  const sum = (side) => {
     const out = {};
-    (box.byTeam[teamId] || []).forEach((p) => {
-      if (p.slot === 'BE' || p.slot === 'IR') return;
-      out[p.slot] = (out[p.slot] || 0) + (p.pts || 0);
+    starters.filter((s) => s.side === side).forEach((s) => {
+      const g = out[s.slot] || (out[s.slot] = { pts: 0, left: 0 });
+      g.pts += s.pts;
+      if (!over) g.left += FlowEngine.remaining(s);
     });
     return out;
   };
-  const A = sum(m[first].teamId), B = sum(m[second].teamId);
+  const A = sum('a'), B = sum('b');
   const groups = GROUPS.filter((g) => g in A || g in B);
   if (!groups.length) return '';
-  const max = Math.max(1, ...groups.map((g) => Math.max(A[g] || 0, B[g] || 0)));
+  const zero = { pts: 0, left: 0 };
+  const tot = (x) => x.pts + x.left;
+  const max = Math.max(1, ...groups.flatMap((g) => [tot(A[g] || zero), tot(B[g] || zero)]));
+  const anyLeft = groups.some((g) => (A[g]?.left || 0) + (B[g]?.left || 0) > 0);
+  const w = (v) => `${(Math.max(0, v) / max * 100).toFixed(1)}%`;
+  const bar = (x, k) => `<span class="pb-bar ${k}"><i style="width:${w(x.pts)}"></i><i class="left" style="width:${w(x.left)}"></i></span>`;
   return `
-    <section class="mini-card pos-bars" aria-label="Points by position">
-      <div class="mini-h">By position</div>
+    <section class="mini-card pos-bars" aria-label="${anyLeft ? 'Projected points' : 'Points'} by position">
+      <div class="mini-h">Position edges ${anyLeft ? '<span class="ptw-key"><i class="done"></i>Scored <i class="left"></i>Projected</span>' : ''}</div>
       ${groups.map((g) => {
-        const a = A[g] || 0, b = B[g] || 0;
+        const a = A[g] || zero, b = B[g] || zero, ra = tot(a).toFixed(1), rb = tot(b).toFixed(1);
         return `
           <div class="pb-row">
-            <span class="pb-val ${a > b ? 'lead' : ''}">${a.toFixed(1)}</span>
-            <span class="pb-bar a"><i style="width:${(a / max * 100).toFixed(1)}%"></i></span>
+            <span class="pb-val ${+ra > +rb ? 'lead' : ''}">${ra}</span>
+            ${bar(a, 'a')}
             <span class="pb-lbl">${g}</span>
-            <span class="pb-bar b"><i style="width:${(b / max * 100).toFixed(1)}%"></i></span>
-            <span class="pb-val ${b > a ? 'lead' : ''}">${b.toFixed(1)}</span>
+            ${bar(b, 'b')}
+            <span class="pb-val ${+rb > +ra ? 'lead' : ''}">${rb}</span>
           </div>`;
       }).join('')}
     </section>`;
@@ -1402,7 +1509,7 @@ function pathToWinHTML(m) {
   const [first, second] = sidesOf(m);
   const sa = m[first].score, sb = m[second].score;
   const pa = m[first].proj, pb = m[second].proj;
-  if (pa == null || pb == null) return '';
+  if (pa == null || pb == null || (!sa && !sb)) return ''; // before kickoff it only repeats the projections
   const max = Math.max(sa, sb, pa, pb, 1) * 1.04;
   const w = (v) => `${(Math.max(0, v) / max * 100).toFixed(1)}%`;
   const ta = teamById(m[first].teamId) || BYE_TEAM, tb = teamById(m[second].teamId) || BYE_TEAM;
@@ -1736,7 +1843,7 @@ async function requestWakeLock() {
 
 function renderMatchupFs() {
   const el = $('#matchup-fs');
-  if (!el) return;
+  if (!el || wiDrag) return;
   const m = findMatchup(state.fsKey);
   if (!m) { closeMatchupFs(); return; }
   const [first, second] = sidesOf(m);
@@ -1754,13 +1861,22 @@ function renderMatchupFs() {
       <div class="mfs-status">${matchupSubline(t, m[s].teamId, m.week)}</div>
     </div>`;
   $('.mfs-title', el).innerHTML = `Week ${m.week}${live ? ' <span class="live-pill">Live</span>' : ''}`;
+  const strip = $('.wi-strip', el)?.scrollLeft || 0;
+  // A redraw replaces the controls: keep the keyboard where it was.
+  const at = document.activeElement;
+  const focus = !el.contains(at) ? '' : at.matches('.wi-range') ? '.wi-range'
+    : at.dataset.wi ? `[data-wi="${at.dataset.wi}"]` : at.dataset.gfView ? `[data-gf-view="${at.dataset.gfView}"]` : '';
   $('.mfs-body', el).innerHTML = `
     <div class="mfs-head">${side(left, first, 'away')}${side(right, second, 'home')}</div>
     ${winProbBar(m, true)}
     ${gameFlowHTML(m)}
     ${playsFeedHTML(m)}
+    ${whatIfHTML(m)}
+    ${gameWindowsHTML(m)}
     <div class="mini-grid">${pathToWinHTML(m)}${positionBarsHTML(m)}</div>
     ${renderMatchupDetail(m, { fullScreen: true })}`;
+  if (strip) $('.wi-strip', el)?.scrollTo({ left: strip });
+  if (focus) $(focus, el)?.focus({ preventScroll: true });
 }
 
 async function openMatchupFs(key) {
@@ -1785,9 +1901,15 @@ async function openMatchupFs(key) {
     el.querySelector('.mfs-close').onclick = () => closeMatchupFs();
     el.querySelector('.mfs-body').onclick = (e) => {
       if (e.target.closest('[data-plays-all]')) { state.playsAll = !state.playsAll; renderMatchupFs(); return; }
+      const view = e.target.closest('[data-gf-view]');
+      if (view) { writeStore(GF_VIEW_KEY, view.dataset.gfView); renderMatchupFs(); return; }
+      const pick = e.target.closest('[data-wi]');
+      if (pick) { wiSel = Number(pick.dataset.wi); renderMatchupFs(); return; }
+      if (e.target.closest('[data-wi-reset]')) { wiPicks = {}; renderMatchupFs(); return; }
       handleLineupClick(e);
     };
     wireGameFlow(el.querySelector('.mfs-body'));
+    wireWhatIf(el.querySelector('.mfs-body'));
     wireEasterEgg(el.querySelector('.mfs-title'));
     document.body.appendChild(el);
   }
@@ -1795,10 +1917,13 @@ async function openMatchupFs(key) {
   // A history entry so the phone's back gesture closes this instead of the app.
   if (!history.state?.mfs) history.pushState({ mfs: true }, '');
   requestWakeLock();
+  wiPicks = {}; wiSel = null; wiDrag = false;
+  state.fsBusy = !state.boxscores[m.week] || !nflLoaded(m.week);
   renderMatchupFs();
   el.querySelector('.mfs-close').focus();
   if (!state.boxscores[m.week] || !nflLoaded(m.week)) {
     await Promise.all([state.boxscores[m.week] ? null : loadBoxscores(m.week), nflLoaded(m.week) ? null : loadNflGames(m.week)]);
+    state.fsBusy = false;
     renderMatchupFs();
   }
 }
@@ -7950,7 +8075,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.49.1';
+const BUILD_ID = '1.50.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

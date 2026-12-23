@@ -1,6 +1,6 @@
 /* Release: run `node scripts/release.js <version>`. It sets CACHE_NAME here,
  * BUILD_ID in app.js, version.json and every ?v= in index.html together. */
-const CACHE_NAME = 'wcc-v1.49.1';
+const CACHE_NAME = 'wcc-v1.50.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   './td-engine.js',
   './story-engine.js',
   './update-check.js',
+  './flow-engine.js',
   './app.js',
   './td-luck.js',
   './trade-engine.js',
