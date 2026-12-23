@@ -1,12 +1,12 @@
 {
-  "version": "1.49.1",
-  "title": "📈 Game Flow Fix",
+  "version": "1.50.0",
+  "title": "📈 Game Flow, Rebuilt",
   "notes": [
-    "📈 Fixed an error in the full-screen matchup's Game Flow chart before games start.",
-    "✨ Cards, panels and glows are back in Compact and Classic. The flat look is gone.",
-    "🏈 Tap your matchup on Home to open the lineups right there, or go full screen.",
-    "📋 The Draft Board has its own section under League. No more digging through the Vault.",
-    "🏆 Standings now has the bracket, league leaders and every game this week.",
-    "💜 My Team is pink again, like Rosters was."
+    "📈 Game Flow now runs across the whole week, starting at the first kickoff. Solid is what happened, dashed is how the projections play out game by game.",
+    "🔀 New Lead view shows who is ahead and by how much. Switch to Scores for both totals.",
+    "🎚️ What If: pick any starter, set a final score, and watch your win chance move.",
+    "🗓️ Who Plays When: every kickoff window with each side's starters and points.",
+    "📊 Position Edges shows projected points before games start, instead of zeros.",
+    "🧩 Games you missed while the app was closed now fill in on the chart."
   ]
 }
