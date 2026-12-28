@@ -170,6 +170,9 @@ function tgConfetti() {
 // Once per phone, the first time the champion is on screen.
 function tgFirstLook() {
   if (!tgCanParty() || document.body.dataset.theme !== 'home' || document.visibilityState !== 'visible') return;
+  // A pop-up on top would hide it: wait for the next look.
+  const cup = $('#title-card .tg-cup')?.getBoundingClientRect();
+  if (!cup || !document.elementFromPoint(cup.x + cup.width / 2, cup.y + cup.height / 2)?.closest('#title-card')) return;
   try {
     if (localStorage.getItem(TG_SEEN) === String(CONFIG.SEASON)) return;
     localStorage.setItem(TG_SEEN, String(CONFIG.SEASON));
@@ -199,9 +202,11 @@ function renderTitleCard() {
   const html = r.phase === 'final' ? tgChampHTML(r, schedule) : r.phase === 'set' ? tgGameHTML(r, schedule) : tgSemisHTML(r);
   if (html !== TG.html) { // redrawing the same thing would restart the animations
     TG.html = html;
-    const focused = el.contains(document.activeElement) ? document.activeElement.dataset.tg : null;
+    const act = el.contains(document.activeElement) ? document.activeElement : null;
+    const sel = act && (act.dataset.tg ? `[data-tg="${act.dataset.tg}"]` : ['[data-party]', '.tg-mvp', '.rx-add'].find((s) => act.matches(s)));
+    const at = act ? $$('button', el).indexOf(act) : -1;
     el.innerHTML = html;
-    if (focused) $(`[data-tg="${focused}"]`, el)?.focus();
+    if (act) (sel ? $(sel, el) : $$('button', el)[at])?.focus({ preventScroll: true });
   }
   wireScoreboard(el);
   const scoreboardClick = el.onclick;

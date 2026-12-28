@@ -18,9 +18,9 @@
 .tg-story { font-size: 14px; font-weight: 600; line-height: 1.4; color: #efe6cf; }
 
 /* semifinals */
-.tg-semis { display: grid; gap: 10px; }
+.tg-semis { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .title-card .tg-semi {
-  display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 0; padding: 12px; text-align: left; text-transform: none; letter-spacing: 0;
+  display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; margin: 0; padding: 12px; text-align: left; text-transform: none; letter-spacing: 0;
   border: 1px solid rgba(255, 207, 92, .28); border-radius: var(--radius-sm); background: rgba(255, 255, 255, .06); color: #fff; font: 700 15px/1.2 var(--font); cursor: pointer;
 }
 .tg-semi-team { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
@@ -29,6 +29,7 @@
 .tg-semi-team.won .tg-semi-pts { color: var(--gold); }
 .tg-semi-team.out { opacity: .6; }
 .tg-semi-line { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 13px; color: var(--gold-dim); }
+.tg-semi-line > span:not(.live-pill):not(.tg-go) { min-width: 0; overflow-wrap: anywhere; }
 .tg-go { margin-left: auto; font-size: 16px; }
 
 /* title game */
@@ -55,7 +56,7 @@
 
 /* champion */
 .tg-champ { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
-.tg-cup { font-size: 54px; line-height: 1; filter: drop-shadow(0 0 18px rgba(255, 190, 60, .8)); animation: tg-rise .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.tg-cup { font-size: 54px; line-height: 1.2; filter: drop-shadow(0 0 18px rgba(255, 190, 60, .8)); animation: tg-rise .7s cubic-bezier(.2, 1.3, .4, 1) both; }
 .tg-logo.big { margin: 8px 0 6px; box-shadow: 0 0 0 3px var(--gold), 0 0 38px rgba(255, 190, 60, .7); }
 .title-card .tg-champ-name { font-size: 30px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; }
 .tg-score { margin-top: 4px; font-size: 15px; font-weight: 700; }
@@ -87,10 +88,13 @@
 .tg-roll .now b, .tg-roll .now span { color: var(--gold); }
 .title-card .tg-party { flex: none; width: 100%; background: linear-gradient(180deg, #ffdf87, #ffb62e); color: #241a02; border-color: #ffdf87; font-size: 15px; box-shadow: 0 0 20px rgba(255, 190, 60, .4); }
 
+.title-card .rx-bar :is(.rx-chip, .rx-add) { background: rgba(255, 255, 255, .1); border-color: rgba(255, 207, 92, .4); color: #fff; }
+.title-card .rx-bar .rx-chip.mine { background: rgba(255, 207, 92, .24); border-color: var(--gold); }
+
 @keyframes tg-spin { to { transform: rotate(360deg); } }
 @keyframes tg-rise { from { transform: translateY(26px) scale(.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tg-cup, .title-card > .tg-rays { animation: none; } }
-@media (min-width: 700px) { .tg-cols, .tg-semis { grid-template-columns: 1fr 1fr; gap: 20px; } }
+@media (min-width: 700px) { .tg-cols, .tg-semis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
 
 [data-density="compact"] .title-card { padding: 12px; gap: 9px; }
 [data-density="compact"] .title-card .tg-semi { padding: 9px 10px; gap: 6px; font-size: 14px; }
