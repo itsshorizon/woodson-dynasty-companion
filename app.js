@@ -518,6 +518,46 @@ async function updateDraftPickOwner(year, round, originalOwner, newOwner) {
   return out;
 }
 
+// The draft_picks row a trade's pick means, and whether sourceTeam still owns it.
+// { row, moved }: moved is the team that has it now, when that isn't sourceTeam.
+function findTradePick(pick, sourceTeam) {
+  const round = state.draftPicks.filter((p) => String(p.Year) === String(pick.year) && String(p.Round) === String(pick.round));
+  const held = sourceTeam ? round.filter((p) => pickCurrentlyOwnedBy(p, sourceTeam)) : [];
+  if (!pick.origOwner) return { row: held.length === 1 ? held[0] : null, moved: null }; // old offers don't say whose pick it was
+  // A team can hold two picks in one round (its own + an acquired one), so use
+  // the row the payload names, matched alias-aware.
+  const origTeam = teamByName(pick.origOwner);
+  const named = (rows) => rows.find((p) => sameTeamName(p['Original Owner'], pick.origOwner)) || (origTeam && rows.find((p) => pickOriginallyFrom(p, origTeam)));
+  const row = named(held);
+  if (row) return { row, moved: null };
+  const elsewhere = named(round);
+  const now = elsewhere && resolveCurrentOwnerTeam(elsewhere);
+  return { row: null, moved: now && now.id !== sourceTeam?.id ? now : null };
+}
+
+// Picks in an offer that the giving team no longer owns, as readable text. [] = good to go.
+// redo: the commissioner re-accepting a finished trade, whose picks already sit with the other side.
+function movedTradePicks(trade, redo = false) {
+  const side = (json, id, name, toId, toName) => ((safeParse(json) || {}).picks || []).flatMap((p) => {
+    const from = teamById(id) || teamByName(name);
+    const { moved } = findTradePick(p, from);
+    if (redo && moved && moved.id === (teamById(toId) || teamByName(toName))?.id) return [];
+    return moved ? [`${p.year} round ${p.round} pick from ${from?.name || name}: ${moved.name} has it now`] : [];
+  });
+  return [...side(trade.assestsOffered, trade.teamAId, trade.teamProposing, trade.teamBId, trade.teamReceiving), ...side(trade.assetsRequested, trade.teamBId, trade.teamReceiving, trade.teamAId, trade.teamProposing)];
+}
+
+// Run before a trade is marked accepted, on a fresh copy of the pick sheet.
+async function checkTradePicks(trade, redo = false) {
+  const has = [trade.assestsOffered, trade.assetsRequested].some((j) => (safeParse(j) || {}).picks?.length);
+  if (!has) return true;
+  await loadDraftPicks();
+  if (!state.draftPicks.length) { toast("Couldn't check who owns the picks. Try again.", 'error'); return false; }
+  const problems = movedTradePicks(trade, redo);
+  if (problems.length) alert(`This trade can't go through:\n\n${problems.join('\n')}\n\nDecline or cancel it and send a new offer.`);
+  return !problems.length;
+}
+
 // Apply an accepted trade to the draft_picks sheet. Beta 1.3 refactor:
 // NEVER assume teamProposing/teamReceiving is the pick's Original Owner — traded
 // picks often carry someone ELSE's original stamp. For each pick, look up the
@@ -533,25 +573,10 @@ async function applyTradeToDraftPicks(trade) {
   const proposingTeam = teamById(trade.teamAId) || teamByName(proposing);
   const receivingTeam = teamById(trade.teamBId) || teamByName(receiving);
 
-  // Resolve the exact 'Original Owner' string for a pick by matching against
-  // the sheet row currently owned by `sourceTeam` at that year/round.
-  const resolveOrigOwner = (pick, sourceTeam, fallbackName) => {
-    if (sourceTeam) {
-      const held = state.draftPicks.filter((p) =>
-        String(p.Year) === String(pick.year) &&
-        String(p.Round) === String(pick.round) &&
-        pickCurrentlyOwnedBy(p, sourceTeam)
-      );
-      // A team can hold two picks in one round (its own + an acquired one), so
-      // prefer the row the payload names, matched alias-aware.
-      const origTeam = pick.origOwner ? teamByName(pick.origOwner) : null;
-      const row = held.find((p) => sameTeamName(p['Original Owner'], pick.origOwner)) ||
-        (origTeam && held.find((p) => pickOriginallyFrom(p, origTeam))) ||
-        (!pick.origOwner && held.length === 1 ? held[0] : null);
-      if (row && row['Original Owner']) return row['Original Owner'];
-    }
-    // Fallbacks: payload's embedded origOwner (set at trade creation time), then legacy source name
-    return pick.origOwner || fallbackName;
+  const origOwnerOf = (pick, sourceTeam, fallbackName, toTeam) => {
+    const { row, moved } = findTradePick(pick, sourceTeam);
+    if (moved && moved.id !== toTeam?.id) throw new Error(`Pick now belongs to ${moved.name}`); // never take it from a team outside the trade
+    return row?.['Original Owner'] || pick.origOwner || fallbackName;
   };
 
   // Beta 1.4: sequential await loop replaces Promise.allSettled to avoid
@@ -560,7 +585,7 @@ async function applyTradeToDraftPicks(trade) {
   let failed = 0;
   for (const p of (offered.picks || [])) {
     try {
-      await updateDraftPickOwner(p.year, p.round, resolveOrigOwner(p, proposingTeam, proposing), receiving);
+      await updateDraftPickOwner(p.year, p.round, origOwnerOf(p, proposingTeam, proposing, receivingTeam), receiving);
     } catch (err) {
       console.warn('Offered pick update failed:', p, err);
       failed++;
@@ -568,7 +593,7 @@ async function applyTradeToDraftPicks(trade) {
   }
   for (const p of (requested.picks || [])) {
     try {
-      await updateDraftPickOwner(p.year, p.round, resolveOrigOwner(p, receivingTeam, receiving), proposing);
+      await updateDraftPickOwner(p.year, p.round, origOwnerOf(p, receivingTeam, receiving, proposingTeam), proposing);
     } catch (err) {
       console.warn('Requested pick update failed:', p, err);
       failed++;
@@ -3201,6 +3226,7 @@ async function handleTradeAction(trade, action, btn) {
     const toastMap = { accept: 'Trade Accepted', reject: 'Trade declined', cancel: 'Trade offer cancelled' };
     const newStatus = statusMap[action];
     if (!newStatus) return;
+    if (action === 'accept' && !(await checkTradePicks(trade))) { if (btn) btn.disabled = false; return; }
     if (action === 'accept' && btn) {
       const r = btn.getBoundingClientRect();
       triggerParticleBurst(r.left + r.width / 2, r.top + r.height / 2,
@@ -5288,6 +5314,7 @@ async function handleCommishAction(btn) {
     } else {
       const map = { accept: 'Accepted', reject: 'Rejected', reopen: 'Pending' };
       const trade = state.allTrades.find((x) => x.tradeId === tradeId);
+      if (cmd === 'accept' && trade && !(await checkTradePicks(trade, true))) { btn.disabled = false; return; }
       await updateTradeStatus(tradeId, map[cmd]);
       if (cmd === 'accept' && trade) await applyTradeToDraftPicks(trade);
       toast(`Trade ${map[cmd]}`, 'success');
@@ -8078,7 +8105,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.51.0';
+const BUILD_ID = '1.51.1';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
