@@ -195,7 +195,7 @@ function rsBriefHTML(team) {
       ${odds ? `
       <div class="rs-brief-odds">
         <div><span class="rs-brief-big">${rsPct(odds.playoffPct)}</span><span class="rs-stat-label">Playoff odds</span>${prev ? `<span class="rs-stat-note">${moved(odds.playoffPct, prev.playoffPct)}</span>` : ''}</div>
-        <div><span class="rs-brief-big">${rsPct(odds.titlePct)}</span><span class="rs-stat-label">Title odds</span>${prev ? `<span class="rs-stat-note">${moved(odds.titlePct, prev.titlePct)}</span>` : ''}</div>
+        <div><span class="rs-brief-big">${rsTitlePct(odds)}</span><span class="rs-stat-label">Title odds</span>${prev ? `<span class="rs-stat-note">${moved(odds.titlePct, prev.titlePct)}</span>` : ''}</div>
         <div><span class="rs-brief-big">${odds.avgWins.toFixed(1)}</span><span class="rs-stat-label">Projected wins</span></div>
       </div>` : ''}
     </div>
@@ -477,13 +477,17 @@ function rsModel() {
   if (!RS.model || RS.modelKey !== key) {
     RS.model = buildResearchModel();
     RS.modelKey = key;
+    RS.model.simOdds = RS.model.odds;
   }
+  // Scores move without a new model, so this part is never cached.
+  if (typeof tgResearchOdds === 'function') RS.model.odds = tgResearchOdds(RS.model.simOdds, RS.model.mean);
   return RS.model;
 }
 
 /* ----------------------- Outlook ----------------------- */
 
 const rsPct = (x) => `${Math.round(x * 100)}%`;
+const rsTitlePct = (odds) => odds.titleLabel || rsPct(odds.titlePct); // matches the title line on Home
 const rsSigned = (x, d = 1) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(d)}`;
 
 function rsCard(title, body, sub = '') {
@@ -515,11 +519,11 @@ function rsSeasonCard(team, m) {
       ${rsStat('Points for', team.pf.toFixed(0), `${ResearchEngine.ordinal(rank('pf'))} of ${n}`)}
       ${rsStat('Points against', team.pa.toFixed(0), `${ResearchEngine.ordinal(rank('pa'))} most`)}
       ${odds ? rsStat('Playoff odds', rsPct(odds.playoffPct), `proj. ${odds.avgWins.toFixed(1)} wins`, oddsTone) : ''}
-      ${odds ? rsStat('Title odds', rsPct(odds.titlePct), `${rsPct(odds.finalPct)} to reach the final`, odds.titlePct >= 0.15 ? 'good' : '') : ''}
+      ${odds ? rsStat('Title odds', rsTitlePct(odds), `${rsPct(odds.finalPct)} to reach the final`, odds.titlePct >= 0.15 ? 'good' : '') : ''}
       ${luck ? rsStat('Luck', `${rsSigned(luck.luck)} W`, `all-play ${luck.expWins.toFixed(1)} exp. wins`, luckTone) : ''}
       ${last3 != null ? rsStat('Last 3 avg', last3.toFixed(1), seasonAvg != null ? `season ${seasonAvg.toFixed(1)}` : '', last3 >= (seasonAvg || 0) + 8 ? 'good' : last3 <= (seasonAvg || 0) - 8 ? 'bad' : '') : ''}
     </div>
-    ${odds ? `<p class="tv-note">Odds from ${RS_SIMS.toLocaleString()} simulated finishes of the regular season and playoff bracket. Each team's weekly score blends its results so far with its healthy lineup's rest-of-season projection.</p>` : ''}`;
+    ${odds?.titleLabel ? '<p class="tv-note">Title odds follow the real playoff results and ESPN\'s live win chances, the same as the title line on Home.</p>' : odds ? `<p class="tv-note">Odds from ${RS_SIMS.toLocaleString()} simulated finishes of the regular season and playoff bracket. Each team's weekly score blends its results so far with its healthy lineup's rest-of-season projection.</p>` : ''}`;
   return rsCard('📈 Season So Far', body);
 }
 
@@ -1153,7 +1157,7 @@ function rsTeamPack(team) {
         return { week: g.week, opponent: opp?.name, opponentRecord: opp ? recordOf(opp) : null };
       }),
       appSuggestions: moves,
-      titleOdds: m.odds[team.id] ? `${Math.round(m.odds[team.id].titlePct * 100)}%` : null,
+      titleOdds: m.odds[team.id] ? rsTitlePct(m.odds[team.id]) : null,
       identity: m.identity[team.id] ? { dataSays: m.identity[team.id].label, winNowScore: m.identity[team.id].now, futureScore: m.identity[team.id].future } : null,
       myChosenApproach: rsApproach(m).label,
       strategyPaths: TC.ctx ? rsPathsFor(team, m).paths.map((p) => ({ path: p.title, recommended: !!p.recommended, story: p.story })) : [],
