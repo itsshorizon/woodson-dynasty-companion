@@ -71,6 +71,22 @@ test('mvp ignores the bench, and ordinals read right', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 22].map(T.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '22nd']);
 });
 
+test('title odds: each side of the bracket, and they always add up', () => {
+  const beat = (a, b) => ({ '1-3': 0.6, '1-4': 0.7, '2-3': 0.4, '2-4': 0.5 }[`${a}-${b}`]);
+  const o = T.titleOdds([[{ id: 1, p: 0.8 }, { id: 2, p: 0.2 }], [{ id: 3, p: 0.5 }, { id: 4, p: 0.5 }]], beat);
+  const by = Object.fromEntries(o.map((t) => [t.id, +t.p.toFixed(4)]));
+  assert.deepEqual(by, { 1: 0.52, 2: 0.09, 3: 0.22, 4: 0.17 });
+  assert.deepEqual(o.map((t) => t.id), [1, 3, 4, 2]);
+  const late = T.titleOdds([[{ id: 1, p: 1 }, { id: 2, p: 0 }], [{ id: 3, p: 0.5 }, { id: 4, p: 0.5 }]], beat);
+  assert.deepEqual(late.map((t) => t.id), [1, 3, 4], 'a team that lost is off the list');
+});
+
+test('odds labels add up to 100 and never call it early', () => {
+  assert.deepEqual(T.pctLabels([0.335, 0.335, 0.33]), ['34%', '33%', '33%']);
+  assert.deepEqual(T.pctLabels([0.58, 0.42]), ['58%', '42%']);
+  assert.deepEqual(T.pctLabels([0.999, 0.001]), ['>99%', '<1%']);
+});
+
 test('final alerts: the title game gets its own words, other games keep theirs', () => {
   const n = (pts, oppPts, title) => P.finalNote({ me: 'A', opp: 'B', pts, oppPts, title }).title;
   assert.equal(n(100, 90, true), '🏆 You won the championship!');

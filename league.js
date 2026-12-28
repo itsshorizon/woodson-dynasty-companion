@@ -26,6 +26,12 @@ const LEAGUE = {
     addPlayers: 'https://fantasy.espn.com/football/players/add?leagueId=196674771',
   },
 
+  // One color per team id, picked from its logo and bright enough for a dark card.
+  teamColors: {
+    1: '#d8a878', 2: '#e5402f', 3: '#a368ff', 4: '#d42a52', 5: '#e8b03c', 6: '#ff8a73',
+    7: '#ff6b2c', 9: '#3fb6a6', 10: '#5cc8f5', 12: '#ffe04a', 13: '#4a86ff', 14: '#2fae5c',
+  },
+
   // The question card on the first screen. One at a time; change `id` to ask
   // again. Answers are saved by team in Firestore polls/{id}/votes.
   //   type 'one'  tap an answer to move on       type 'many'  pick any, then Next

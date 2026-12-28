@@ -82,10 +82,29 @@
       .reduce((best, p) => (!best || p.pts > best.pts ? p : best), null);
   }
 
+  /**
+   * Chance each team still alive wins the title, best first: [{ id, p }].
+   * sides: one list per side of the bracket, [{ id, p: chance to reach the final }].
+   * beat(a, b): chance a beats b in the final.
+   */
+  function titleOdds(sides, beat) {
+    const run = (mine, theirs, chance) => mine.map((t) => ({ id: t.id, p: t.p * theirs.reduce((s, o) => s + o.p * chance(t.id, o.id), 0) }));
+    const [x, y] = sides;
+    return [...run(x, y, beat), ...run(y, x, (b, a) => 1 - beat(a, b))].filter((t) => t.p > 0).sort((a, b) => b.p - a.p);
+  }
+
+  /** Whole percents that add up to 100, as text. Nobody still alive reads 0%, and nobody reads 100% early. */
+  function pctLabels(ps) {
+    const out = ps.map((p) => Math.floor(p * 100 + 1e-9));
+    const left = Math.round(ps.reduce((s, p) => s + p, 0) * 100) - out.reduce((s, n) => s + n, 0);
+    ps.map((p, i) => [p * 100 - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => { out[i] += 1; });
+    return out.map((n, i) => (n < 1 && ps[i] > 0 ? '<1%' : n > 99 && ps[i] < 1 ? '>99%' : `${n}%`));
+  }
+
   const ordinal = (n) => {
     const t = n % 100;
     return `${n}${t > 10 && t < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
   };
 
-  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, ordinal };
+  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, titleOdds, pctLabels, ordinal };
 });

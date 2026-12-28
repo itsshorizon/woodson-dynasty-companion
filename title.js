@@ -7,7 +7,7 @@ const TG_SEEN = 'titleSeen';
 const tgStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tgTeam = (id) => teamById(id) || { id, name: `Team ${id}`, owner: '' };
 const tgName = (id) => escapeHtml(tgTeam(id).name.trim());
-const TG = { html: '', boxAsked: false, boxFresh: false, historyAsked: false };
+const TG = { html: '', boxAsked: false, boxFresh: false, historyAsked: false, advAsked: false };
 const tgCanParty = () => !tgStill() && !isSimple(); // Simple hides the confetti layer
 
 // The season schedule, with this week's live rows laid over it.
@@ -37,7 +37,6 @@ function tgPastTitles(teamId) {
   return TitleEngine.champions(state.history, CONFIG.SEASON, VaultEngine.finish).filter((c) => owners.includes(c.memberId)).map((c) => c.year);
 }
 
-const tgBar = (p) => (p == null ? '' : `<span class="tg-bar"><i style="width:${pct(p)}%"></i></span>`);
 const tgPill = (m) => (tgIsLive(m) ? '<span class="live-pill">Live</span>' : '');
 
 function tgActions(m, key) {
@@ -48,6 +47,52 @@ function tgActions(m, key) {
       <button type="button" class="fs-btn tg-btn" data-tg="full" data-fs="${key}">⤢ Full screen</button>
     </div>
     ${open ? `<div class="tg-detail">${renderMatchupDetail(m)}</div>` : ''}`;
+}
+
+/* ---------- title odds ---------- */
+
+// Expected weekly score per team, from the same numbers as the Research tab.
+// Null until its data is in, so the odds never jump after they are shown.
+function tgMeans() {
+  if (!RS.adv) {
+    if (!TG.advAsked) { TG.advAsked = true; rsLoadAdvanced().then(renderTitleCard); }
+    return null;
+  }
+  const rows = state.teams.map((t) => ({
+    id: t.id,
+    players: t.roster.filter((p) => ResearchEngine.POS.includes(p.pos)).map((p) => ({ id: p.id, pos: p.pos, ppg: ppgFor(p), available: rsAvailable(p) })),
+  }));
+  return rsTeamMeans(rows, rsResults(), TC.values?.format?.lineup?.slots || ResearchEngine.DEFAULT_SLOTS).mean;
+}
+
+// [{ id, p }] for every team still alive, or null when a number is missing.
+function tgOdds(r) {
+  const m = r.game && findMatchup(tgKey(r.game));
+  if (r.game) {
+    if (m?.home.winProb == null) return null;
+    return TitleEngine.titleOdds([[{ id: m.away.teamId, p: 1 }], [{ id: m.home.teamId, p: 1 }]], () => 1 - m.home.winProb);
+  }
+  const semis = r.semis.map((g) => findMatchup(tgKey(g)));
+  let sides = r.finalists.map((id) => [{ id, p: 1 }]);
+  if (r.phase === 'semis') {
+    if (semis.some((s) => s?.home.winProb == null)) return null;
+    sides = semis.map((s) => ['away', 'home'].map((x) => ({ id: s[x].teamId, p: s[x].winProb })));
+  }
+  const mean = tgMeans();
+  return mean && TitleEngine.titleOdds(sides, (a, b) => winProbFallback(mean[a], mean[b]));
+}
+
+// order: show them in this order (the title game), else best first.
+function tgOddsHTML(r, order) {
+  const odds = tgOdds(r);
+  if (!odds || odds.length < 2) return '';
+  if (order) odds.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const label = TitleEngine.pctLabels(odds.map((t) => t.p));
+  const color = (id) => LEAGUE.teamColors[id] || '#b8b8b8';
+  return `<div class="tg-chase">
+    <div class="tg-line" role="img" aria-label="Title odds: ${odds.map((t, i) => `${tgName(t.id)} ${label[i]}`).join(', ')}">${odds.map((t) => `<i style="flex-grow:${t.p.toFixed(4)};background:${color(t.id)}"></i>`).join('')}</div>
+    <div class="tg-key" aria-hidden="true"><span>Title odds</span><span class="tg-shares">${odds.map((t, i) => `<span class="tg-share" style="--team:${color(t.id)}">${teamLogoHTML(tgTeam(t.id), 18)}${label[i]}</span>`).join('')}</span></div>
+  </div>`;
 }
 
 /* ---------- semifinals ---------- */
@@ -72,6 +117,7 @@ function tgSemisHTML(r) {
   };
   return `<div class="tg-top"><span class="tg-kick">🏆 Road to the title</span><span class="tg-when">Semifinals</span></div>
     <div class="tg-semis">${r.semis.map(row).join('')}</div>
+    ${tgOddsHTML(r)}
     <p class="tg-story">Winners play for the championship in Week ${r.week}.</p>`;
 }
 const winnerSide = (m) => (m.winner === 'HOME' ? 'home' : 'away');
@@ -113,12 +159,11 @@ function tgGameHTML(r, schedule) {
       ${big ? `<span class="tg-pts">${big}</span><span class="tg-proj">${started ? `${s.proj != null ? `${s.proj.toFixed(1)} projected` : ''}` : 'projected'}</span>` : ''}
     </div>`;
   };
-  const p = sideFor(order[0])?.winProb;
-  const fav = p == null ? null : p >= 0.5 ? order[0] : order[1];
   const mine = r.finalists.includes(state.myTeamId);
   return `<div class="tg-top"><span class="tg-kick">🏆 ${mine ? 'You are playing for the title' : 'Championship game'}</span><span class="tg-when">${tgPill(m)}Week ${r.week}</span></div>
     <div class="tg-vs">${team(order[0])}<span class="tg-v" aria-hidden="true">VS</span>${team(order[1])}</div>
-    ${p == null ? '' : `${tgBar(p)}<span class="tg-odds">${tgAllDone(m) ? 'Every starter is done. Waiting on ESPN to make it official.' : `${tgName(fav)} ${pct(sideFor(fav).winProb)}% to win`}</span>`}
+    ${tgOddsHTML(r, order)}
+    ${tgAllDone(m) ? '<span class="tg-odds">Every starter is done. Waiting on ESPN to make it official.</span>' : ''}
     <p class="tg-story">${tgStory(r, schedule)}</p>
     ${tgActions(m, key)}`;
 }
