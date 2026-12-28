@@ -40,7 +40,7 @@ const teamName = (m, id) => m.teams[id]?.name || `Team ${id}`;
 async function runLive(db, ctx, games) {
   const m = await meta();
   const week = m.week;
-  const box = await E.boxscores(week);
+  const box = await E.boxscores(week, m.lastWeek);
   const ref = db.collection('push_state').doc(`live_${C.SEASON}_${week}`);
   const st = (await ref.get()).data() || { seen: {}, close: {}, final: {} };
   const { seen, plays } = P.diffPlays(st.seen, box.byTeam);
@@ -80,12 +80,9 @@ async function runLive(db, ctx, games) {
     if (phase.final && !st.final[mu.key]) {
       st.final[mu.key] = Date.now();
       for (const [me, opp] of sides) {
-        const won = me.score > opp.score;
-        const tie = me.score === opp.score;
+        const note = P.finalNote({ me: teamName(m, me.teamId), opp: teamName(m, opp.teamId), pts: me.score, oppPts: opp.score, title: mu.title });
         await deliver(db, ctx, {
-          cats: ['final'],
-          title: tie ? '🤝 Final: a tie' : won ? '🏆 Final: you won!' : '📉 Final: tough loss',
-          body: `${teamName(m, me.teamId)} ${fmt(me.score)}, ${teamName(m, opp.teamId)} ${fmt(opp.score)}. Every starter is done.`,
+          cats: ['final'], ...note,
           tag: `final-${mu.key}`, url: './?view=matchup',
         }, { teams: [me.teamId] });
       }
@@ -195,6 +192,24 @@ async function checkLineups(db, ctx, m, box, games, now) {
   await ref.set(st);
 }
 
+/* Tell the whole league who won it all, once, when ESPN makes it official. That
+ * often lands overnight and quiet hours drop alerts, so wait for the daytime. */
+async function announceChampion(db, ctx, m, box, hour) {
+  if (!m.lastWeek || m.week < m.lastWeek || hour < 11 || hour >= 21) return;
+  const ref = db.collection('push_state').doc(`champion_${C.SEASON}`);
+  if ((await ref.get()).exists) return;
+  // ESPN's week can move on before this runs.
+  const { matchups } = m.week === m.lastWeek ? box : await E.boxscores(m.lastWeek, m.lastWeek);
+  const r = P.crowned(matchups);
+  if (!r) return;
+  await ref.set({ ...r, u: Date.now() }); // first, so a failed send can't repeat it for everyone
+  await deliver(db, ctx, {
+    cats: ['final'], title: `🏆 ${teamName(m, r.champion)} are the ${C.SEASON} champions`,
+    body: `${fmt(r.pts)} to ${fmt(r.oppPts)} over ${teamName(m, r.runnerUp)}. Tap to see the road to the title.`,
+    tag: `champion-${C.SEASON}`, url: './?view=home',
+  });
+}
+
 /* Weekly Front Office digest: value risers and fallers, one sell-high and one buy-low idea. */
 async function weeklyDigest(db, ctx, m, box) {
   const [trend, adv, values] = await Promise.all([E.siteData('trend'), E.siteData('advanced'), E.siteData('values')]);
@@ -233,7 +248,7 @@ async function weeklyDigest(db, ctx, m, box) {
 async function leaguePoll(db, ctx, now = Date.now()) {
   const m = await freshMeta();
   const games = await E.nflGames(m.week);
-  const box = await E.boxscores(m.week);
+  const box = await E.boxscores(m.week, m.lastWeek);
   const steps = [
     ['transactions', () => checkTransactions(db, ctx, m, box)],
     ['injuries', () => checkInjuries(db, ctx, m, box)],
@@ -245,6 +260,7 @@ async function leaguePoll(db, ctx, now = Date.now()) {
   // Tuesday 9am Eastern, once a week.
   const et = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', hourCycle: 'h23', timeZone: C.TZ }).formatToParts(new Date(now));
   const part = (t) => et.find((p) => p.type === t)?.value;
+  steps.push(['champion', () => announceChampion(db, ctx, m, box, Number(part('hour')))]);
   if (part('weekday') === 'Tue' && Number(part('hour')) === 9) {
     steps.push(['digest', async () => {
       const ref = db.collection('push_state').doc('digest');
@@ -362,4 +378,4 @@ async function onEvent(db, ctx, ev) {
   return 0;
 }
 
-module.exports = { runLive, leaguePoll, onChat, onReaction, onEvent, weeklyDigest, meta };
+module.exports = { runLive, leaguePoll, onChat, onReaction, onEvent, weeklyDigest, announceChampion, meta };

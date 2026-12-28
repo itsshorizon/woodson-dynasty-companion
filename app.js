@@ -347,7 +347,7 @@ const winProbFallback = (projHome, projAway) => normCdf((projHome - projAway) / 
 
 function parseMatchups(raw) {
   const schedule = raw.schedule || [];
-  const period = raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1;
+  const period = TitleEngine.leagueWeek(raw);
   const sideOf = (t) => ({
     teamId: t?.teamId,
     // Beta 1.8: prefer the in-progress live tally; fall back to finalized totals postgame.
@@ -399,7 +399,8 @@ async function loadLeagueData(silent = false) {
     state.matchups = parseMatchups(raw);
     state.lastFullLoad = Date.now();
     state.schedule = raw.schedule || [];
-    state.currentWeek = raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1;
+    state.currentWeek = TitleEngine.leagueWeek(raw); // stops at the title game, so Home keeps the result
+    state.espnWeek = raw.scoringPeriodId || state.currentWeek; // moves made after the final land here
     // The season span is hidden under 400px (styles.css) so the badge fits narrow phones.
     // The team count is hidden under 430px too: next to the bell and theme buttons it
     // cut every tab title short ("TRAD…", "RESEA…") on standard phones.
@@ -1723,6 +1724,7 @@ function renderScores() {
     wireScoreboard($('#my-matchup'));
   }
   renderHomeScore(mine);
+  if (typeof renderTitleCard === 'function') renderTitleCard();
   // The list below can step back through past weeks; the pinned card stays live.
   const cur = state.currentWeek;
   const week = state.scoreWeek || cur;
@@ -1818,6 +1820,7 @@ function renderBriefing() {
 
 function renderHome() {
   renderTodos();
+  if (typeof renderTitleCard === 'function') renderTitleCard();
   renderPollCard();
   renderBriefing();
 }
@@ -8075,7 +8078,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.50.0';
+const BUILD_ID = '1.51.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
