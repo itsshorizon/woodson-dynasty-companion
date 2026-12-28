@@ -1,7 +1,9 @@
-// Keep in step with CONFIG in app.js. SEASON rolls over each year.
+// Keep in step with CONFIG in app.js.
+const LEAGUE = require('./lib/league'); // copied in by copy-engines.js before a deploy
+
 module.exports = {
   LEAGUE_ID: '196674771',
-  SEASON: 2026,
+  SEASON: LEAGUE.season,
   ESPN_BASE: 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl',
   NFL_SCOREBOARD: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
   // The live app. Pushes deep-link into it, and the data job's files are read from it.

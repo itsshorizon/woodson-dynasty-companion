@@ -30,7 +30,7 @@ const CONFIG = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'engine-config.jso
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const LEAGUE_ID = '196674771';
-const SEASON = Number(process.env.SEASON || 2026);
+const SEASON = Number(process.env.SEASON || require('../league').season);
 const NFLVERSE = 'https://github.com/nflverse/nflverse-data/releases/download';
 const FFOPP = 'https://github.com/ffverse/ffopportunity/releases/download/latest-data';
 const DP = 'https://raw.githubusercontent.com/dynastyprocess/data/master/files';

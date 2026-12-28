@@ -1,0 +1,91 @@
+/* The title race: who can still win it, who is in the final, who won.
+ * Works from ESPN's schedule rows. No DOM, no network; tests run it under node.
+ *
+ * Only games in the winners bracket count: the last week also has a third-place
+ * game and the consolation ladder, and none of those crown anyone.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.TitleEngine = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  const decided = (m) => m.winner === 'HOME' || m.winner === 'AWAY';
+  const winnerOf = (m) => (m.winner === 'HOME' ? m.home.teamId : m.winner === 'AWAY' ? m.away.teamId : null);
+  const loserOf = (m) => (m.winner === 'HOME' ? m.away.teamId : m.winner === 'AWAY' ? m.home.teamId : null);
+  const real = (m) => m.home?.teamId != null && m.away?.teamId != null;
+  const isTitleGame = (m, lastWeek) => m.matchupPeriodId === lastWeek && m.playoffTierType === 'WINNERS_BRACKET' && real(m);
+
+  /** ESPN's week number can move past the last fantasy week once the season ends. */
+  function leagueWeek(raw) {
+    const week = raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1;
+    const last = raw.status?.finalScoringPeriod;
+    return last > 0 ? Math.min(week, last) : week;
+  }
+
+  /**
+   * Null before the semifinals, else
+   * { phase: 'semis' | 'set' | 'final', week, semis: [row], game: row | null, finalists: [id, id], champion, runnerUp }.
+   * 'set' can come before ESPN posts the title game, so game may be null.
+   */
+  function race(schedule, lastWeek) {
+    if (!lastWeek) return null;
+    const semis = (schedule || []).filter((m) => m.matchupPeriodId === lastWeek - 1 && m.playoffTierType === 'WINNERS_BRACKET' && real(m));
+    const game = (schedule || []).find((m) => isTitleGame(m, lastWeek)) || null;
+    const base = { week: lastWeek, semis, game, champion: null, runnerUp: null };
+    if (game) {
+      const finalists = [game.away.teamId, game.home.teamId];
+      return decided(game)
+        ? { ...base, phase: 'final', finalists, champion: winnerOf(game), runnerUp: loserOf(game) }
+        : { ...base, phase: 'set', finalists };
+    }
+    if (semis.length !== 2) return null;
+    const through = semis.filter(decided).map(winnerOf);
+    return { ...base, phase: through.length === 2 ? 'set' : 'semis', finalists: through };
+  }
+
+  /** One team's winners-bracket run: [{ week, bye } | { week, opp, pts, oppPts, won }]. won is null until decided. */
+  function road(schedule, id) {
+    return (schedule || [])
+      .filter((m) => m.playoffTierType === 'WINNERS_BRACKET' && (m.home?.teamId === id || m.away?.teamId === id))
+      .sort((a, b) => a.matchupPeriodId - b.matchupPeriodId)
+      .map((m) => {
+        if (!real(m)) return { week: m.matchupPeriodId, bye: true };
+        const [me, them] = m.home.teamId === id ? [m.home, m.away] : [m.away, m.home];
+        return {
+          week: m.matchupPeriodId, opp: them.teamId, pts: me.totalPoints || 0, oppPts: them.totalPoints || 0,
+          won: decided(m) ? winnerOf(m) === id : null,
+        };
+      });
+  }
+
+  /** Decided games between two teams before a week: { a: wins, b: wins, games }. */
+  function meetings(schedule, a, b, beforeWeek) {
+    const games = (schedule || []).filter((m) => real(m) && decided(m) && m.matchupPeriodId < beforeWeek
+      && [m.home.teamId, m.away.teamId].includes(a) && [m.home.teamId, m.away.teamId].includes(b));
+    return { a: games.filter((m) => winnerOf(m) === a).length, b: games.filter((m) => winnerOf(m) === b).length, games: games.length };
+  }
+
+  /** Past champions, oldest first: [{ year, memberId, team }]. finish is VaultEngine.finish. */
+  function champions(history, beforeYear, finish) {
+    return Object.values(history || {})
+      .filter((s) => s.seasonId < beforeYear)
+      .sort((a, b) => a.seasonId - b.seasonId)
+      .flatMap((s) => {
+        const t = (s.teams || []).find((x) => finish(s, x) === 1);
+        return t ? [{ year: s.seasonId, memberId: s.teamToMemberId?.[t.id] || t.owners?.[0] || null, team: t.name }] : [];
+      });
+  }
+
+  /** Best starter in a lineup: { id, name, pos, slot, pts } or null. */
+  function mvp(players) {
+    return (players || []).filter((p) => p.slot !== 'BE' && p.slot !== 'IR' && p.pts > 0)
+      .reduce((best, p) => (!best || p.pts > best.pts ? p : best), null);
+  }
+
+  const ordinal = (n) => {
+    const t = n % 100;
+    return `${n}${t > 10 && t < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
+  };
+
+  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, ordinal };
+});

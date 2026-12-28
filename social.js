@@ -497,7 +497,7 @@ async function actLoadMoves(force = false) {
   if (SOCIAL.movesLoading) return SOCIAL.movesLoading;
   const cacheKey = `act:txns:${CONFIG.SEASON}`;
   const cache = socRead(cacheKey, {}) || {};
-  const cur = state.currentWeek || 1;
+  const cur = state.espnWeek || state.currentWeek || 1;
   SOCIAL.movesLoading = (async () => {
     const weeks = Array.from({ length: cur }, (_, i) => i + 1);
     await Promise.all(weeks.map(async (w) => {
@@ -587,7 +587,8 @@ function actItems() {
     type: 'scores', key: rxKey('week', wk.week), at: actWeekFinalAt(wk.week), html: (key) => actFinalsHTML(wk),
   }));
 
-  (SOCIAL.news || []).forEach((r) => {
+  // Past seasons' issues stay in the archive; dates and reactions here are this season's.
+  (SOCIAL.news || []).filter((r) => r.season === CONFIG.SEASON).forEach((r) => {
     const week = parseInt(r.weekNumber, 10);
     if (!week || (!r.headline && !r.storyText)) return;
     const at = Date.parse(r.createdAt || r.publishedAt || '') || actWeekFinalAt(week) + 86400000;

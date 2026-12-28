@@ -10,6 +10,7 @@
  *   headline()           the season's shape in one line
  *   turningPoint()       the week a season turned, if it did
  *   threads()            running storylines after a given week, biggest first
+ *   datedIssues()        newsletter rows -> the same rows with their season
  *   playoffs()           rounds, byes and results after the regular season
  *
  * Place is by record, then total points (the league's seeding rule).
@@ -19,6 +20,26 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StoryEngine = api;
 })(typeof self !== 'undefined' ? self : this, function () {
+  /**
+   * Newsletter rows, in sheet order, each with the season it belongs to. The
+   * sheet stores no date, but publishing always adds a row at the bottom, so a
+   * week number that falls by half a season or more means a new season began.
+   * Smaller falls are a late or repeated issue. Rows without a week number stay
+   * with the season around them.
+   */
+  const NEW_SEASON_DROP = 8;
+  function datedIssues(rows, firstSeason) {
+    let season = firstSeason, top = -Infinity;
+    return rows.map((r) => {
+      const week = parseInt(r.weekNumber, 10);
+      if (Number.isFinite(week)) {
+        if (top - week >= NEW_SEASON_DROP) { season++; top = week; }
+        top = Math.max(top, week);
+      }
+      return { ...r, season };
+    });
+  }
+
   const MIN_CHAPTER = 3;
   const CLOSE = 10;     // points: a close game
   const BLOWOUT = 40;
@@ -266,5 +287,5 @@
     return line || 'No playoffs this time.';
   }
 
-  return { gamesFromSchedule, build, streakAt, longest, chapters, headline, turningPoint, threads, playoffs, epilogue, recordOf, recText, winPct, ord, tidy, CLOSE };
+  return { gamesFromSchedule, build, streakAt, longest, chapters, headline, turningPoint, threads, datedIssues, playoffs, epilogue, recordOf, recText, winPct, ord, tidy, CLOSE };
 });

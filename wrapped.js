@@ -51,7 +51,9 @@ function renderWrappedCard() {
 /* ---------- data ---------- */
 
 async function wrLoad() {
-  if (WR.data) return WR.data;
+  // The ending changes as playoff games finish, so a copy from before the final isn't reused after it.
+  const decided = state.schedule.filter((m) => m.winner && m.winner !== 'UNDECIDED').length;
+  if (WR.data && WR.decided === decided) return WR.data;
   const [log, weekly, extra] = await Promise.all([
     fetchJSON(`./data/td-log-${CONFIG.SEASON}.json`),
     Object.keys(state.weeklyHistory).length ? state.weeklyHistory : fetchJSON('./data/weekly.json').then((d) => (d.season === CONFIG.SEASON ? d.players : {})).catch(() => ({})),
@@ -70,7 +72,7 @@ async function wrLoad() {
     schedule: state.schedule, spots: state.playoffTeamCount || 6,
     lastWeek: state.lastWeek,
   });
-  if (extra) WR.data = L;       // a partial load is used once, then retried
+  if (extra) { WR.data = L; WR.decided = decided; }       // a partial load is used once, then retried
   return L;
 }
 

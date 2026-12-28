@@ -1,5 +1,5 @@
 {
-  "version": "1.50.1",
+  "version": "1.51.3",
   "title": "🔧 Better Offline",
   "notes": [
     "📶 With a weak signal or none, the app keeps your last good scores, trades and values instead of saving over them with an error.",

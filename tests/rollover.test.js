@@ -1,5 +1,5 @@
 // Run: node --test tests/
-// The season lives in seven files, and the in-app checklist has to name them all.
+// The in-app checklist has to match how the season really rolls over (see season-source.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -7,22 +7,15 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const SEASON_RE = /^\s*(?:const )?SEASON(?::| =) (?:Number\(process\.env\.SEASON \|\| )?(\d{4})\)?[,;]/m;
-const FILES = ['.', 'functions', 'pipeline', 'scripts'].flatMap((d) => fs.readdirSync(path.join(ROOT, d))
-  .filter((f) => f.endsWith('.js')).map((f) => path.posix.join(d, f))).filter((f) => SEASON_RE.test(read(f)));
 const html = read('index.html');
 const from = html.indexOf('End-of-Season Rollover Checklist');
 const checklist = html.slice(from, html.indexOf('</section>', from));
 
-test('every file that sets the season agrees', () => {
-  const years = Object.fromEntries(FILES.map((f) => [f, read(f).match(SEASON_RE)[1]]));
-  assert.equal(new Set(Object.values(years)).size, 1, JSON.stringify(years));
-});
-
-test('the rollover checklist names every file that sets the season', () => {
-  assert.equal(FILES.length, 7, FILES.join(', '));
-  assert.ok(checklist.includes('all 7 files'));
-  FILES.forEach((f) => assert.ok(checklist.includes(`<code>${f}</code>`), f));
+test('the rollover checklist points at the one season setting', () => {
+  const step = checklist.match(/<b>Change the season<\/b>.*?<\/li>/s)?.[0] || '';
+  assert.ok(step.includes('<code>league.js</code>') && step.includes('<code>season</code>'));
+  assert.match(read('league.js'), /^ {2}season: \d{4},/m);
+  assert.ok(!checklist.includes('CONFIG.SEASON'));
 });
 
 test('the rollover checklist backs the sheet up and keeps every tab', () => {

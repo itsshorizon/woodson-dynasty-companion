@@ -19,7 +19,7 @@ function league(views, extra = {}) {
   return fetchJSON(`${C.ESPN_BASE}/seasons/${C.SEASON}/segments/0/leagues/${C.LEAGUE_ID}?${params}`);
 }
 
-/* Teams and the current week: { week, teams: { [id]: { id, name, owner } } } */
+/* Teams and the current week (lastWeek = the title game): { week, lastWeek, teams: { [id]: { id, name, owner } } } */
 async function leagueMeta() {
   const raw = await league(['mTeam', 'mSettings']);
   const members = {};
@@ -31,7 +31,8 @@ async function leagueMeta() {
     const name = ((t.location ? t.location + ' ' : '') + (t.nickname || '')).trim() || t.name || `Team ${t.id}`;
     teams[t.id] = { id: t.id, name, owner: (t.owners || []).map((id) => members[id]).filter(Boolean).join(', ') };
   });
-  return { week: raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1, teams };
+  const lastWeek = Object.keys(raw.settings?.scheduleSettings?.matchupPeriods || {}).length || null;
+  return { week: raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1, lastWeek, teams };
 }
 
 const weekRow = (stats, week, source) => (stats || []).find((s) =>
@@ -47,16 +48,18 @@ function breakdown(row) {
 /**
  * The week's lineups and scores.
  * { byTeam: { [teamId]: [{ id, name, pos, slot, proTeamId, injuryStatus, pts, projPre, breakdown }] },
- *   matchups: [{ key, home: { teamId, score }, away: { teamId, score }, winner }] }
+ *   matchups: [{ key, home: { teamId, score }, away: { teamId, score }, winner, title }] }
+ * title is true for the championship game only (needs lastWeek).
  */
-async function boxscores(week) {
+async function boxscores(week, lastWeek = null) {
   const raw = await league(['mBoxscore', 'mMatchupScore'], { scoringPeriodId: week });
   const byTeam = {};
   const matchups = [];
   (raw.schedule || []).filter((m) => m.matchupPeriodId === week).forEach((m) => {
     const side = (t) => ({ teamId: t?.teamId, score: t?.totalPointsLive ?? t?.totalPoints ?? 0 });
     if (m.home?.teamId != null && m.away?.teamId != null) {
-      matchups.push({ key: `${week}:${m.away.teamId}-${m.home.teamId}`, home: side(m.home), away: side(m.away), winner: m.winner });
+      matchups.push({ key: `${week}:${m.away.teamId}-${m.home.teamId}`, home: side(m.home), away: side(m.away), winner: m.winner,
+        title: week === lastWeek && m.playoffTierType === 'WINNERS_BRACKET' });
     }
     ['home', 'away'].forEach((s) => {
       const t = m[s];

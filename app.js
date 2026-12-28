@@ -4,7 +4,7 @@
 
 const CONFIG = {
   LEAGUE_ID: '196674771',
-  SEASON: 2026,
+  SEASON: LEAGUE.season, // set in league.js
   SHEETS_BASE: 'https://api.steinhq.com/v1/storages/6a09ef4d92b1163e97f61359',
   ESPN_BASE: 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl',
   ESPN_HEADSHOT: 'https://a.espncdn.com/i/headshots/nfl/players/full/',
@@ -347,7 +347,7 @@ const winProbFallback = (projHome, projAway) => normCdf((projHome - projAway) / 
 
 function parseMatchups(raw) {
   const schedule = raw.schedule || [];
-  const period = raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1;
+  const period = TitleEngine.leagueWeek(raw);
   const sideOf = (t) => ({
     teamId: t?.teamId,
     // Beta 1.8: prefer the in-progress live tally; fall back to finalized totals postgame.
@@ -399,7 +399,8 @@ async function loadLeagueData(silent = false) {
     state.matchups = parseMatchups(raw);
     state.lastFullLoad = Date.now();
     state.schedule = raw.schedule || [];
-    state.currentWeek = raw.scoringPeriodId || raw.status?.currentMatchupPeriod || 1;
+    state.currentWeek = TitleEngine.leagueWeek(raw); // stops at the title game, so Home keeps the result
+    state.espnWeek = raw.scoringPeriodId || state.currentWeek; // moves made after the final land here
     // The season span is hidden under 400px (styles.css) so the badge fits narrow phones.
     // The team count is hidden under 430px too: next to the bell and theme buttons it
     // cut every tab title short ("TRAD…", "RESEA…") on standard phones.
@@ -517,6 +518,46 @@ async function updateDraftPickOwner(year, round, originalOwner, newOwner) {
   return out;
 }
 
+// The draft_picks row a trade's pick means, and whether sourceTeam still owns it.
+// { row, moved }: moved is the team that has it now, when that isn't sourceTeam.
+function findTradePick(pick, sourceTeam) {
+  const round = state.draftPicks.filter((p) => String(p.Year) === String(pick.year) && String(p.Round) === String(pick.round));
+  const held = sourceTeam ? round.filter((p) => pickCurrentlyOwnedBy(p, sourceTeam)) : [];
+  if (!pick.origOwner) return { row: held.length === 1 ? held[0] : null, moved: null }; // old offers don't say whose pick it was
+  // A team can hold two picks in one round (its own + an acquired one), so use
+  // the row the payload names, matched alias-aware.
+  const origTeam = teamByName(pick.origOwner);
+  const named = (rows) => rows.find((p) => sameTeamName(p['Original Owner'], pick.origOwner)) || (origTeam && rows.find((p) => pickOriginallyFrom(p, origTeam)));
+  const row = named(held);
+  if (row) return { row, moved: null };
+  const elsewhere = named(round);
+  const now = elsewhere && resolveCurrentOwnerTeam(elsewhere);
+  return { row: null, moved: now && now.id !== sourceTeam?.id ? now : null };
+}
+
+// Picks in an offer that the giving team no longer owns, as readable text. [] = good to go.
+// redo: the commissioner re-accepting a finished trade, whose picks already sit with the other side.
+function movedTradePicks(trade, redo = false) {
+  const side = (json, id, name, toId, toName) => ((safeParse(json) || {}).picks || []).flatMap((p) => {
+    const from = teamById(id) || teamByName(name);
+    const { moved } = findTradePick(p, from);
+    if (redo && moved && moved.id === (teamById(toId) || teamByName(toName))?.id) return [];
+    return moved ? [`${p.year} round ${p.round} pick from ${from?.name || name}: ${moved.name} has it now`] : [];
+  });
+  return [...side(trade.assestsOffered, trade.teamAId, trade.teamProposing, trade.teamBId, trade.teamReceiving), ...side(trade.assetsRequested, trade.teamBId, trade.teamReceiving, trade.teamAId, trade.teamProposing)];
+}
+
+// Run before a trade is marked accepted, on a fresh copy of the pick sheet.
+async function checkTradePicks(trade, redo = false) {
+  const has = [trade.assestsOffered, trade.assetsRequested].some((j) => (safeParse(j) || {}).picks?.length);
+  if (!has) return true;
+  await loadDraftPicks();
+  if (!state.draftPicks.length) { toast("Couldn't check who owns the picks. Try again.", 'error'); return false; }
+  const problems = movedTradePicks(trade, redo);
+  if (problems.length) alert(`This trade can't go through:\n\n${problems.join('\n')}\n\nDecline or cancel it and send a new offer.`);
+  return !problems.length;
+}
+
 // Apply an accepted trade to the draft_picks sheet. Beta 1.3 refactor:
 // NEVER assume teamProposing/teamReceiving is the pick's Original Owner — traded
 // picks often carry someone ELSE's original stamp. For each pick, look up the
@@ -532,25 +573,10 @@ async function applyTradeToDraftPicks(trade) {
   const proposingTeam = teamById(trade.teamAId) || teamByName(proposing);
   const receivingTeam = teamById(trade.teamBId) || teamByName(receiving);
 
-  // Resolve the exact 'Original Owner' string for a pick by matching against
-  // the sheet row currently owned by `sourceTeam` at that year/round.
-  const resolveOrigOwner = (pick, sourceTeam, fallbackName) => {
-    if (sourceTeam) {
-      const held = state.draftPicks.filter((p) =>
-        String(p.Year) === String(pick.year) &&
-        String(p.Round) === String(pick.round) &&
-        pickCurrentlyOwnedBy(p, sourceTeam)
-      );
-      // A team can hold two picks in one round (its own + an acquired one), so
-      // prefer the row the payload names, matched alias-aware.
-      const origTeam = pick.origOwner ? teamByName(pick.origOwner) : null;
-      const row = held.find((p) => sameTeamName(p['Original Owner'], pick.origOwner)) ||
-        (origTeam && held.find((p) => pickOriginallyFrom(p, origTeam))) ||
-        (!pick.origOwner && held.length === 1 ? held[0] : null);
-      if (row && row['Original Owner']) return row['Original Owner'];
-    }
-    // Fallbacks: payload's embedded origOwner (set at trade creation time), then legacy source name
-    return pick.origOwner || fallbackName;
+  const origOwnerOf = (pick, sourceTeam, fallbackName, toTeam) => {
+    const { row, moved } = findTradePick(pick, sourceTeam);
+    if (moved && moved.id !== toTeam?.id) throw new Error(`Pick now belongs to ${moved.name}`); // never take it from a team outside the trade
+    return row?.['Original Owner'] || pick.origOwner || fallbackName;
   };
 
   // Beta 1.4: sequential await loop replaces Promise.allSettled to avoid
@@ -559,7 +585,7 @@ async function applyTradeToDraftPicks(trade) {
   let failed = 0;
   for (const p of (offered.picks || [])) {
     try {
-      await updateDraftPickOwner(p.year, p.round, resolveOrigOwner(p, proposingTeam, proposing), receiving);
+      await updateDraftPickOwner(p.year, p.round, origOwnerOf(p, proposingTeam, proposing, receivingTeam), receiving);
     } catch (err) {
       console.warn('Offered pick update failed:', p, err);
       failed++;
@@ -567,7 +593,7 @@ async function applyTradeToDraftPicks(trade) {
   }
   for (const p of (requested.picks || [])) {
     try {
-      await updateDraftPickOwner(p.year, p.round, resolveOrigOwner(p, receivingTeam, receiving), proposing);
+      await updateDraftPickOwner(p.year, p.round, origOwnerOf(p, receivingTeam, receiving, proposingTeam), proposing);
     } catch (err) {
       console.warn('Requested pick update failed:', p, err);
       failed++;
@@ -1723,6 +1749,7 @@ function renderScores() {
     wireScoreboard($('#my-matchup'));
   }
   renderHomeScore(mine);
+  if (typeof renderTitleCard === 'function') renderTitleCard();
   // The list below can step back through past weeks; the pinned card stays live.
   const cur = state.currentWeek;
   const week = state.scoreWeek || cur;
@@ -1818,6 +1845,7 @@ function renderBriefing() {
 
 function renderHome() {
   renderTodos();
+  if (typeof renderTitleCard === 'function') renderTitleCard();
   renderPollCard();
   renderBriefing();
 }
@@ -3198,6 +3226,7 @@ async function handleTradeAction(trade, action, btn) {
     const toastMap = { accept: 'Trade Accepted', reject: 'Trade declined', cancel: 'Trade offer cancelled' };
     const newStatus = statusMap[action];
     if (!newStatus) return;
+    if (action === 'accept' && !(await checkTradePicks(trade))) { if (btn) btn.disabled = false; return; }
     if (action === 'accept' && btn) {
       const r = btn.getBoundingClientRect();
       triggerParticleBurst(r.left + r.width / 2, r.top + r.height / 2,
@@ -5285,6 +5314,7 @@ async function handleCommishAction(btn) {
     } else {
       const map = { accept: 'Accepted', reject: 'Rejected', reopen: 'Pending' };
       const trade = state.allTrades.find((x) => x.tradeId === tradeId);
+      if (cmd === 'accept' && trade && !(await checkTradePicks(trade, true))) { btn.disabled = false; return; }
       await updateTradeStatus(tradeId, map[cmd]);
       if (cmd === 'accept' && trade) await applyTradeToDraftPicks(trade);
       toast(`Trade ${map[cmd]}`, 'success');
@@ -6194,15 +6224,20 @@ function renderFrontPageSkeleton() {
 async function fetchFrontPageRows() {
   try {
     const data = await fetchJSON(`${CONFIG.SHEETS_BASE}/newsletter`);
-    const rows = Array.isArray(data) ? data : [];
-    // Beta 1.10: sort by weekNumber DESC — bypasses the missing createdAt column
-    // that was making stale releases stick to the front page.
-    rows.sort((a, b) => (parseInt(b.weekNumber, 10) || 0) - (parseInt(a.weekNumber, 10) || 0));
-    return rows;
+    // Newest first by season, then week. The sheet has no date or season column
+    // (Stein drops createdAt), so the season comes from the order of the rows.
+    return StoryEngine.datedIssues(Array.isArray(data) ? data : [], LEAGUE.newsletterSince)
+      .sort((a, b) => b.season - a.season || (parseInt(b.weekNumber, 10) || 0) - (parseInt(a.weekNumber, 10) || 0));
   } catch (err) {
     return []; // Sheet missing or empty — the section just hides
   }
 }
+
+// "Week 5", or "2026 Week 5" for an issue from another season.
+const issueLabel = (r) => `${r.season === CONFIG.SEASON ? '' : `${r.season} `}Week ${r.weekNumber || '?'}`;
+// Only this season's reactions are loaded, and they are keyed by week, so an
+// older issue gets no bar rather than this year's reactions to the same week.
+const issueRxBar = (r, cls) => (r.season === CONFIG.SEASON ? rxBar('news', parseInt(r.weekNumber, 10) || r.weekNumber || '?', cls) : '');
 
 async function loadFrontPage() {
   renderFrontPage(await fetchFrontPageRows());
@@ -6225,7 +6260,7 @@ function renderFrontPage(rows) {
   el.hidden = false;
   el.innerHTML = `
     <div class="fp-mast">
-      <span>Front Page · Week ${escapeHtml(week)}</span>
+      <span>Front Page · ${escapeHtml(issueLabel(latest))}</span>
       <button class="fp-collapse" type="button" aria-controls="fp-story"></button>
     </div>
     <h2 class="fp-headline">${escapeHtml(latest.headline || 'Untitled')}</h2>
@@ -6234,7 +6269,7 @@ function renderFrontPage(rows) {
       <button class="fp-toggle" type="button" data-fp="more"></button>
       <button class="fp-toggle" type="button" data-fp="archive">View Archive 📚</button>
     </div>
-    ${rxBar('news', parseInt(week, 10) || week, 'rx-fp')}
+    ${issueRxBar(latest, 'rx-fp')}
   `;
 
   const apply = () => {
@@ -6624,16 +6659,16 @@ function wireClinchCard() {
   });
 }
 
-// Beta 1.10 — pop the full newsletter history (already sorted DESC by weekNumber)
+// Beta 1.10 — pop the full newsletter history (rows come newest first)
 function openNewsletterArchive(rows) {
   const modal = $('#archive-modal');
   const body = $('#archive-body');
   if (!modal || !body) return;
   body.innerHTML = rows.map((r) => `
     <div class="archive-article">
-      <h3>Week ${escapeHtml(r.weekNumber || '?')}: ${escapeHtml(r.headline || 'Untitled')}</h3>
+      <h3>${escapeHtml(issueLabel(r))}: ${escapeHtml(r.headline || 'Untitled')}</h3>
       <div style="white-space: pre-wrap; font-size:13px; color:var(--text-dim);">${escapeHtml(r.storyText || '')}</div>
-      ${rxBar('news', parseInt(r.weekNumber, 10) || r.weekNumber)}
+      ${issueRxBar(r)}
     </div>
   `).join('');
   modal.hidden = false;
@@ -6841,9 +6876,10 @@ async function generateWeeklyDataDump(week) {
       };
     });
 
-  // Every newsletter before this one, oldest first and in full, so the next one
+  // Every newsletter before this one this season, oldest first and in full, so the next one
   // can pick up its threads, jokes and predictions.
   const previousNewsletters = (await fetchFrontPageRows())
+    .filter((r) => r.season === CONFIG.SEASON)
     .map((r) => ({ week: parseInt(r.weekNumber, 10) || 0, headline: r.headline, story: r.storyText }))
     .filter((r) => r.week && r.week < week).sort((a, b) => a.week - b.week);
   const covered = new Set(previousNewsletters.map((r) => r.week));
@@ -8075,7 +8111,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.50.1';
+const BUILD_ID = '1.51.3';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }

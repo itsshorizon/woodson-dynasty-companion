@@ -19,7 +19,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const LEAGUE_ID = '196674771';
-const SEASON = Number(process.env.SEASON || 2026);
+const SEASON = Number(process.env.SEASON || require('../league').season);
 const LEAGUE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${SEASON}/segments/0/leagues/${LEAGUE_ID}?view=mRoster`;
 const SOURCES = [
   (id) => `https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?playerId=${id}&limit=8`,

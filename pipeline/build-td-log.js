@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 
 const LEAGUE_ID = '196674771';
-const SEASON = Number(process.env.SEASON || 2026);
+const SEASON = Number(process.env.SEASON || require('../league').season);
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const ESPN = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${SEASON}/segments/0/leagues/${LEAGUE_ID}`;
 const POS = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'DST' };
