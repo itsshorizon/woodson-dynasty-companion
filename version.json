@@ -1,12 +1,8 @@
 {
-  "version": "1.50.0",
-  "title": "📈 Game Flow, Rebuilt",
+  "version": "1.50.1",
+  "title": "🔧 Better Offline",
   "notes": [
-    "📈 Game Flow now runs across the whole week, starting at the first kickoff. Solid is what happened, dashed is how the projections play out game by game.",
-    "🔀 New Lead view shows who is ahead and by how much. Switch to Scores for both totals.",
-    "🎚️ What If: pick any starter, set a final score, and watch your win chance move.",
-    "🗓️ Who Plays When: every kickoff window with each side's starters and points.",
-    "📊 Position Edges shows projected points before games start, instead of zeros.",
-    "🧩 Games you missed while the app was closed now fill in on the chart."
+    "📶 With a weak signal or none, the app keeps your last good scores, trades and values instead of saving over them with an error.",
+    "📚 Commissioner: the end-of-season checklist is corrected. It no longer says to clear the league's trades and newsletters."
   ]
 }
