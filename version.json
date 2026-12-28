@@ -2,7 +2,7 @@
   "version": "1.52.0",
   "title": "🏆 Odds to Win the Chip",
   "notes": [
-    "🏆 The title card on Home now shows each contender's chance to win the championship. It moves with the live semifinal scores.",
+    "🏆 A new line on Home's title card shows each contender's chance to win the championship, in team colors. It moves with the live semifinal scores.",
     "📊 It uses ESPN's live win chance for each game, plus how strong each team looks for a possible final."
   ]
 }

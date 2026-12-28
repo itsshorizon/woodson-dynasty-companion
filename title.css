@@ -32,18 +32,13 @@
 .tg-semi-line > span:not(.live-pill):not(.tg-go) { min-width: 0; overflow-wrap: anywhere; }
 .tg-go { margin-left: auto; font-size: 16px; }
 
-/* odds to win it all */
-.tg-chase { padding: 10px 12px; border: 1px solid rgba(255, 207, 92, .4); border-radius: var(--radius-sm); background: linear-gradient(100deg, rgba(255, 207, 92, .2), rgba(255, 255, 255, .04)); }
-.tg-chase ul { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.tg-chase li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.tg-chase .team-logo { margin: 0; border-radius: 50%; }
-.tg-chase b { font-size: 20px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.tg-chase li span:last-child {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%;
-  font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--gold-dim); overflow-wrap: anywhere;
-}
-.tg-chase .top .team-logo { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255, 190, 60, .6); }
-.tg-chase .top b { color: var(--gold); }
+/* odds to win it all: one line, a share per team in its own color */
+.tg-line { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
+.tg-line i { flex: 0 1 0; min-width: 4px; }
+.tg-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-top: 7px; font-size: 12px; font-weight: 700; color: var(--gold-dim); }
+.tg-shares { flex: 0 1 270px; display: flex; justify-content: space-between; gap: 8px; }
+.tg-share { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-variant-numeric: tabular-nums; }
+.tg-share .team-logo { margin: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--team); }
 
 /* title game */
 .tg-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; }
@@ -54,9 +49,7 @@
 .tg-name { font-size: 16px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
 .tg-owner, .tg-rec, .tg-proj { font-size: 13px; font-weight: 600; color: var(--gold-dim); }
 .tg-pts { margin-top: 4px; font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.tg-bar { display: block; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .2); }
-.tg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb020, #ffe08a); }
-.tg-odds { margin-top: -6px; font-size: 13px; font-weight: 800; text-align: center; color: var(--gold); }
+.tg-odds { font-size: 13px; font-weight: 800; text-align: center; color: var(--gold); }
 .title-card .tg-btn {
   flex: 1; min-height: 44px; margin: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid rgba(255, 207, 92, .5); border-radius: var(--radius-sm); background: rgba(255, 207, 92, .12); color: #fff;
@@ -119,7 +112,7 @@
 [data-density="simple"] .title-card { box-shadow: none; }
 [data-density="simple"] .title-card > .tg-rays { display: none; }
 [data-density="simple"] :is(.tg-kick, .tg-when, .tg-story, .tg-odds, .tg-owner, .tg-rec, .tg-proj, .tg-semi-line, .tg-titles, .tg-list li, .tg-score, .tg-mvp small) { font-size: 16px; }
-[data-density="simple"] .tg-chase li span:last-child { font-size: 14px; }
+[data-density="simple"] .tg-key { font-size: 15px; }
 [data-density="simple"] .title-card h3 { font-size: 18px; }
 [data-density="simple"] .title-card .tg-btn { min-height: 52px; font-size: 16px; }
 [data-density="simple"] .tg-name { font-size: 18px; }
