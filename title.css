@@ -1,0 +1,111 @@
+/* ===========================================================
+ * The title race on Home (Beta 1.51). Always dark and gold, whatever the app
+ * theme, like the Season Wrapped card. Lineups inside follow the app theme.
+ * =========================================================== */
+.title-card {
+  --gold: #ffcf5c; --gold-dim: #d9c594;
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px; isolation: isolate;
+  border: 1.5px solid rgba(255, 207, 92, .65); border-radius: var(--radius); color: #fff;
+  background: radial-gradient(circle at 50% -10%, rgba(255, 190, 60, .34), transparent 58%), linear-gradient(165deg, #2b2008, #12130c 55%, #0b1713);
+  box-shadow: 0 0 26px rgba(255, 190, 60, .25), 0 8px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.title-card[hidden] { display: none; }
+.title-card > * { position: relative; }
+.title-card p, .title-card h2, .title-card h3, .title-card ol { margin: 0; }
+.tg-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tg-kick { font-size: 14px; font-weight: 900; color: var(--gold); }
+.tg-when { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--gold-dim); white-space: nowrap; }
+.tg-story { font-size: 14px; font-weight: 600; line-height: 1.4; color: #efe6cf; }
+
+/* semifinals */
+.tg-semis { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.title-card .tg-semi {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; margin: 0; padding: 12px; text-align: left; text-transform: none; letter-spacing: 0;
+  border: 1px solid rgba(255, 207, 92, .28); border-radius: var(--radius-sm); background: rgba(255, 255, 255, .06); color: #fff; font: 700 15px/1.2 var(--font); cursor: pointer;
+}
+.tg-semi-team { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+.tg-semi-team b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.tg-semi-pts { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.tg-semi-team.won .tg-semi-pts { color: var(--gold); }
+.tg-semi-team.out { opacity: .6; }
+.tg-semi-line { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 13px; color: var(--gold-dim); }
+.tg-semi-line > span:not(.live-pill):not(.tg-go) { min-width: 0; overflow-wrap: anywhere; }
+.tg-go { margin-left: auto; font-size: 16px; }
+
+/* title game */
+.tg-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; }
+.tg-team { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
+.tg-v { align-self: start; margin-top: 24px; font-size: 14px; font-weight: 900; color: var(--gold); }
+.tg-logo { display: grid; place-items: center; margin-bottom: 5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold), 0 0 20px rgba(255, 190, 60, .5); }
+.tg-logo .team-logo { margin: 0; border-radius: 50%; }
+.tg-name { font-size: 16px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
+.tg-owner, .tg-rec, .tg-proj { font-size: 13px; font-weight: 600; color: var(--gold-dim); }
+.tg-pts { margin-top: 4px; font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.tg-bar { display: block; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .2); }
+.tg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb020, #ffe08a); }
+.tg-odds { margin-top: -6px; font-size: 13px; font-weight: 800; text-align: center; color: var(--gold); }
+.title-card .tg-btn {
+  flex: 1; min-height: 44px; margin: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid rgba(255, 207, 92, .5); border-radius: var(--radius-sm); background: rgba(255, 207, 92, .12); color: #fff;
+  font: 800 13px/1 var(--font); text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.title-card .tg-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.title-card button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tg-detail { padding: 4px 10px 10px; border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); }
+.tg-detail .fs-btn { display: none; }
+
+/* champion */
+.tg-champ { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+.tg-cup { font-size: 54px; line-height: 1.2; filter: drop-shadow(0 0 18px rgba(255, 190, 60, .8)); animation: tg-rise .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.tg-logo.big { margin: 8px 0 6px; box-shadow: 0 0 0 3px var(--gold), 0 0 38px rgba(255, 190, 60, .7); }
+.title-card .tg-champ-name { font-size: 30px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; }
+.tg-score { margin-top: 4px; font-size: 15px; font-weight: 700; }
+.tg-score b { font-size: 20px; font-weight: 900; color: var(--gold); }
+.tg-titles { font-size: 14px; font-weight: 800; color: var(--gold); }
+.title-card > .tg-rays {
+  position: absolute; z-index: -1; left: 50%; top: 150px; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 207, 92, .13) 0 9deg, transparent 9deg 22deg);
+  -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 55%); mask-image: radial-gradient(circle, #000 10%, transparent 55%);
+  animation: tg-spin 80s linear infinite;
+}
+.tg-mvp {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 1px solid rgba(255, 207, 92, .4); border-radius: var(--radius-sm);
+  background: linear-gradient(100deg, rgba(255, 207, 92, .2), rgba(255, 255, 255, .04)); color: #fff; font: 700 15px/1.25 var(--font); text-align: left; cursor: pointer;
+}
+.tg-mvp > span:not(.tg-mvp-pts) { flex: 1; min-width: 0; }
+.tg-mvp small { display: block; font-size: 12px; font-weight: 700; color: var(--gold-dim); }
+.tg-mvp b { font-size: 17px; font-weight: 900; }
+.tg-mvp-pts { font-size: 24px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.tg-face { width: 52px; height: 38px; object-fit: cover; object-position: top; }
+.tg-cols { display: grid; gap: 14px; }
+.title-card h3 { margin-bottom: 4px; font-size: 14px; font-weight: 900; color: var(--gold); }
+.tg-list { padding: 0; list-style: none; }
+.tg-list li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, .12); font-size: 14px; }
+.tg-list li:first-child { border-top: 0; }
+.tg-list b { flex: 1; min-width: 0; font-weight: 800; }
+.tg-list span { color: var(--gold-dim); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-wk { min-width: 42px; }
+.tg-roll .now b, .tg-roll .now span { color: var(--gold); }
+.title-card .tg-party { flex: none; width: 100%; background: linear-gradient(180deg, #ffdf87, #ffb62e); color: #241a02; border-color: #ffdf87; font-size: 15px; box-shadow: 0 0 20px rgba(255, 190, 60, .4); }
+
+.title-card .rx-bar :is(.rx-chip, .rx-add) { background: rgba(255, 255, 255, .1); border-color: rgba(255, 207, 92, .4); color: #fff; }
+.title-card .rx-bar .rx-chip.mine { background: rgba(255, 207, 92, .24); border-color: var(--gold); }
+
+@keyframes tg-spin { to { transform: rotate(360deg); } }
+@keyframes tg-rise { from { transform: translateY(26px) scale(.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tg-cup, .title-card > .tg-rays { animation: none; } }
+@media (min-width: 700px) { .tg-cols, .tg-semis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+
+[data-density="compact"] .title-card { padding: 12px; gap: 9px; }
+[data-density="compact"] .title-card .tg-semi { padding: 9px 10px; gap: 6px; font-size: 14px; }
+[data-density="compact"] .tg-semi-pts { font-size: 17px; }
+[data-density="compact"] .tg-pts { font-size: 26px; }
+[data-density="compact"] .tg-name { font-size: 14px; }
+[data-density="compact"] .tg-story, [data-density="compact"] .tg-list li { font-size: 13px; }
+[data-density="compact"] .title-card .tg-champ-name { font-size: 26px; }
+[data-density="simple"] .title-card { box-shadow: none; }
+[data-density="simple"] .title-card > .tg-rays { display: none; }
+[data-density="simple"] :is(.tg-kick, .tg-when, .tg-story, .tg-odds, .tg-owner, .tg-rec, .tg-proj, .tg-semi-line, .tg-titles, .tg-list li, .tg-score, .tg-mvp small) { font-size: 16px; }
+[data-density="simple"] .title-card h3 { font-size: 18px; }
+[data-density="simple"] .title-card .tg-btn { min-height: 52px; font-size: 16px; }
+[data-density="simple"] .tg-name { font-size: 18px; }

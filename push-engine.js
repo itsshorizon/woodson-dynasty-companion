@@ -31,7 +31,7 @@
     { id: 'td', group: 'Game day', label: 'Your player scores a TD', def: true, bucket: 'live' },
     { id: 'bigplay', group: 'Game day', label: 'Your player makes a 5+ point play', def: true, bucket: 'live' },
     { id: 'close', group: 'Game day', label: 'Close game late', desc: 'Your matchup within 5 points with games almost done', def: false },
-    { id: 'final', group: 'Game day', label: 'Your matchup final', def: true },
+    { id: 'final', group: 'Game day', label: 'Your matchup final', desc: 'And the league champion, once it is official', def: true },
     { id: 'newsletter', group: 'League', label: 'Newsletter published', def: true },
     { id: 'moves', group: 'League', label: 'Waiver & free agent moves', desc: 'Bundled into one alert', def: false, bucket: 'moves' },
     { id: 'injury', group: 'League', label: 'Injury updates on your players', def: true },
@@ -301,6 +301,23 @@
     return { late: any && live && allLate, final: any && allDone };
   }
 
+  /** The "your game is over" alert for one side. title: this game decides the championship. */
+  function finalNote({ me, opp, pts, oppPts, title }) {
+    const score = `${me} ${pts.toFixed(1)}, ${opp} ${oppPts.toFixed(1)}. Every starter is done.`;
+    if (pts === oppPts) return { title: '🤝 Final: a tie', body: score };
+    const won = pts > oppPts;
+    if (title) return { title: won ? '🏆 You won the championship!' : '🥈 Final: runner-up', body: `${score} Official once ESPN closes the week.` };
+    return { title: won ? '🏆 Final: you won!' : '📉 Final: tough loss', body: score };
+  }
+
+  /** The title game's official result from boxscores().matchups, or null: { champion, runnerUp, pts, oppPts }. */
+  function crowned(matchups) {
+    const g = (matchups || []).find((m) => m.title && (m.winner === 'HOME' || m.winner === 'AWAY'));
+    if (!g) return null;
+    const [w, l] = g.winner === 'HOME' ? [g.home, g.away] : [g.away, g.home];
+    return { champion: w.teamId, runnerUp: l.teamId, pts: w.score, oppPts: l.score };
+  }
+
   const OUT_STATUSES = { OUT: 'Out', INJURY_RESERVE: 'on IR', SUSPENSION: 'Suspended', DOUBTFUL: 'Doubtful' };
 
   /**
@@ -336,6 +353,6 @@
     CATEGORIES, CHAT_MODES, URGENT, COOLDOWN, DAILY_CAP, DEFAULT_QUIET, BIG_PLAY, STAT_LABELS,
     defaultPrefs, normalizePrefs, normalizeQuiet, bucketOf, wants, localHour, localDay, inQuiet,
     decide, recordSend, freshPending, compose, mentions, diffPlays, playCats, playItem, shortName,
-    matchupPhase, lineupIssues, prettyStatus,
+    matchupPhase, finalNote, crowned, lineupIssues, prettyStatus,
   };
 });

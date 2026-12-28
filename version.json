@@ -1,12 +1,11 @@
 {
-  "version": "1.50.0",
-  "title": "📈 Game Flow, Rebuilt",
+  "version": "1.51.0",
+  "title": "🏆 The Title Race",
   "notes": [
-    "📈 Game Flow now runs across the whole week, starting at the first kickoff. Solid is what happened, dashed is how the projections play out game by game.",
-    "🔀 New Lead view shows who is ahead and by how much. Switch to Scores for both totals.",
-    "🎚️ What If: pick any starter, set a final score, and watch your win chance move.",
-    "🗓️ Who Plays When: every kickoff window with each side's starters and points.",
-    "📊 Position Edges shows projected points before games start, instead of zeros.",
-    "🧩 Games you missed while the app was closed now fill in on the chart."
+    "🏆 Home now follows the championship: both semifinals, then the title game, then the champion.",
+    "⚔️ Title game card: both teams, live scores, win odds, past titles and how they did against each other this season.",
+    "👑 When ESPN makes it official, the champion takes over Home with their road to the title, the game's MVP and every past champion.",
+    "🎉 Tap Celebrate as many times as you want.",
+    "🔔 If you get final score alerts, you'll hear who won it all the next day."
   ]
 }

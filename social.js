@@ -497,7 +497,7 @@ async function actLoadMoves(force = false) {
   if (SOCIAL.movesLoading) return SOCIAL.movesLoading;
   const cacheKey = `act:txns:${CONFIG.SEASON}`;
   const cache = socRead(cacheKey, {}) || {};
-  const cur = state.currentWeek || 1;
+  const cur = state.espnWeek || state.currentWeek || 1;
   SOCIAL.movesLoading = (async () => {
     const weeks = Array.from({ length: cur }, (_, i) => i + 1);
     await Promise.all(weeks.map(async (w) => {
