@@ -587,7 +587,8 @@ function actItems() {
     type: 'scores', key: rxKey('week', wk.week), at: actWeekFinalAt(wk.week), html: (key) => actFinalsHTML(wk),
   }));
 
-  (SOCIAL.news || []).forEach((r) => {
+  // Past seasons' issues stay in the archive; dates and reactions here are this season's.
+  (SOCIAL.news || []).filter((r) => r.season === CONFIG.SEASON).forEach((r) => {
     const week = parseInt(r.weekNumber, 10);
     if (!week || (!r.headline && !r.storyText)) return;
     const at = Date.parse(r.createdAt || r.publishedAt || '') || actWeekFinalAt(week) + 86400000;

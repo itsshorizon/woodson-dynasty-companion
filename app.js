@@ -4,7 +4,7 @@
 
 const CONFIG = {
   LEAGUE_ID: '196674771',
-  SEASON: 2026,
+  SEASON: LEAGUE.season, // set in league.js
   SHEETS_BASE: 'https://api.steinhq.com/v1/storages/6a09ef4d92b1163e97f61359',
   ESPN_BASE: 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl',
   ESPN_HEADSHOT: 'https://a.espncdn.com/i/headshots/nfl/players/full/',
@@ -6224,15 +6224,20 @@ function renderFrontPageSkeleton() {
 async function fetchFrontPageRows() {
   try {
     const data = await fetchJSON(`${CONFIG.SHEETS_BASE}/newsletter`);
-    const rows = Array.isArray(data) ? data : [];
-    // Beta 1.10: sort by weekNumber DESC — bypasses the missing createdAt column
-    // that was making stale releases stick to the front page.
-    rows.sort((a, b) => (parseInt(b.weekNumber, 10) || 0) - (parseInt(a.weekNumber, 10) || 0));
-    return rows;
+    // Newest first by season, then week. The sheet has no date or season column
+    // (Stein drops createdAt), so the season comes from the order of the rows.
+    return StoryEngine.datedIssues(Array.isArray(data) ? data : [], LEAGUE.newsletterSince)
+      .sort((a, b) => b.season - a.season || (parseInt(b.weekNumber, 10) || 0) - (parseInt(a.weekNumber, 10) || 0));
   } catch (err) {
     return []; // Sheet missing or empty — the section just hides
   }
 }
+
+// "Week 5", or "2026 Week 5" for an issue from another season.
+const issueLabel = (r) => `${r.season === CONFIG.SEASON ? '' : `${r.season} `}Week ${r.weekNumber || '?'}`;
+// Only this season's reactions are loaded, and they are keyed by week, so an
+// older issue gets no bar rather than this year's reactions to the same week.
+const issueRxBar = (r, cls) => (r.season === CONFIG.SEASON ? rxBar('news', parseInt(r.weekNumber, 10) || r.weekNumber || '?', cls) : '');
 
 async function loadFrontPage() {
   renderFrontPage(await fetchFrontPageRows());
@@ -6255,7 +6260,7 @@ function renderFrontPage(rows) {
   el.hidden = false;
   el.innerHTML = `
     <div class="fp-mast">
-      <span>Front Page · Week ${escapeHtml(week)}</span>
+      <span>Front Page · ${escapeHtml(issueLabel(latest))}</span>
       <button class="fp-collapse" type="button" aria-controls="fp-story"></button>
     </div>
     <h2 class="fp-headline">${escapeHtml(latest.headline || 'Untitled')}</h2>
@@ -6264,7 +6269,7 @@ function renderFrontPage(rows) {
       <button class="fp-toggle" type="button" data-fp="more"></button>
       <button class="fp-toggle" type="button" data-fp="archive">View Archive 📚</button>
     </div>
-    ${rxBar('news', parseInt(week, 10) || week, 'rx-fp')}
+    ${issueRxBar(latest, 'rx-fp')}
   `;
 
   const apply = () => {
@@ -6654,16 +6659,16 @@ function wireClinchCard() {
   });
 }
 
-// Beta 1.10 — pop the full newsletter history (already sorted DESC by weekNumber)
+// Beta 1.10 — pop the full newsletter history (rows come newest first)
 function openNewsletterArchive(rows) {
   const modal = $('#archive-modal');
   const body = $('#archive-body');
   if (!modal || !body) return;
   body.innerHTML = rows.map((r) => `
     <div class="archive-article">
-      <h3>Week ${escapeHtml(r.weekNumber || '?')}: ${escapeHtml(r.headline || 'Untitled')}</h3>
+      <h3>${escapeHtml(issueLabel(r))}: ${escapeHtml(r.headline || 'Untitled')}</h3>
       <div style="white-space: pre-wrap; font-size:13px; color:var(--text-dim);">${escapeHtml(r.storyText || '')}</div>
-      ${rxBar('news', parseInt(r.weekNumber, 10) || r.weekNumber)}
+      ${issueRxBar(r)}
     </div>
   `).join('');
   modal.hidden = false;
@@ -6871,9 +6876,10 @@ async function generateWeeklyDataDump(week) {
       };
     });
 
-  // Every newsletter before this one, oldest first and in full, so the next one
+  // Every newsletter before this one this season, oldest first and in full, so the next one
   // can pick up its threads, jokes and predictions.
   const previousNewsletters = (await fetchFrontPageRows())
+    .filter((r) => r.season === CONFIG.SEASON)
     .map((r) => ({ week: parseInt(r.weekNumber, 10) || 0, headline: r.headline, story: r.storyText }))
     .filter((r) => r.week && r.week < week).sort((a, b) => a.week - b.week);
   const covered = new Set(previousNewsletters.map((r) => r.week));
