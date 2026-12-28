@@ -1,8 +1,8 @@
 {
-  "version": "1.51.3",
-  "title": "🔧 Better Offline",
+  "version": "1.52.0",
+  "title": "🏆 Odds to Win the Chip",
   "notes": [
-    "📶 With a weak signal or none, the app keeps your last good scores, trades and values instead of saving over them with an error.",
-    "📚 Commissioner: the end-of-season checklist is corrected. It no longer says to clear the league's trades and newsletters."
+    "🏆 The title card on Home now shows each contender's chance to win the championship. It moves with the live semifinal scores.",
+    "📊 It uses ESPN's live win chance for each game, plus how strong each team looks for a possible final."
   ]
 }

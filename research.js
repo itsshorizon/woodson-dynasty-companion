@@ -311,13 +311,7 @@ function buildResearchModel() {
   const injuries = R.injuries(rows, slots);
   // Rest-of-season PPG (data/advanced.json) when we have it: usage-weighted and
   // schedule-adjusted, so it beats raw PPG for "how good is this lineup now".
-  const rosLineup = {};
-  rows.forEach((r) => { rosLineup[r.id] = rsRosLineup(r.players, slots); });
-  const mean = R.strengths(rows.map((r) => ({
-    id: r.id,
-    seasonAvg: rsAvg(results[r.id].map((g) => g.pts)),
-    lineupPpg: rosLineup[r.id],
-  })));
+  const { rosLineup, mean } = rsTeamMeans(rows, results, slots);
   // Kept on the model so rsTradeImpact can replay the same season with a trade applied.
   const sim = {
     teams: state.teams.map((t) => ({ id: t.id, wins: t.wins, losses: t.losses, ties: t.ties, pf: t.pf })),
@@ -365,6 +359,18 @@ function buildResearchModel() {
     })),
   }) : {};
   return { results, remaining, rooms, injuries, mean, odds, luck, values, rosLineup, identity, teamCtx, market, rows, slots, sim };
+}
+
+// Each team's best lineup and expected weekly score.
+function rsTeamMeans(rows, results, slots) {
+  const rosLineup = {};
+  rows.forEach((r) => { rosLineup[r.id] = rsRosLineup(r.players, slots); });
+  const mean = ResearchEngine.strengths(rows.map((r) => ({
+    id: r.id,
+    seasonAvg: rsAvg(results[r.id].map((g) => g.pts)),
+    lineupPpg: rosLineup[r.id],
+  })));
+  return { rosLineup, mean };
 }
 
 // Best healthy lineup's rest-of-season points per week.
