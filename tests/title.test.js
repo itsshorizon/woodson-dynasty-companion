@@ -87,6 +87,17 @@ test('odds labels add up to 100 and never call it early', () => {
   assert.deepEqual(T.pctLabels([0.999, 0.001]), ['>99%', '<1%']);
 });
 
+test('research odds follow the bracket: out is 0, and a champion is 100', () => {
+  const sim = { 1: { playoffPct: 1, titlePct: 0.26, finalPct: 0.4 }, 7: { titlePct: 0.2 }, 3: { titlePct: 0.1 }, 13: { titlePct: 0.3 } };
+  const sides = [[{ id: 7, p: 1 }, { id: 13, p: 0 }], [{ id: 3, p: 1 }]];
+  const live = T.applyRace(sim, { champion: null }, sides, [{ id: 7, p: 0.665 }, { id: 3, p: 0.335 }]);
+  assert.deepEqual([1, 7, 3, 13].map((id) => [live[id].finalPct, live[id].titleLabel]), [[0, '0%'], [1, '67%'], [1, '33%'], [0, '0%']]);
+  assert.equal(live[1].playoffPct, 1, 'making the playoffs still counts');
+  assert.equal(sim[1].titlePct, 0.26, 'the simulated numbers are left alone');
+  const done = T.applyRace(sim, { champion: 3 }, [[{ id: 7, p: 1 }], [{ id: 3, p: 1 }]], [{ id: 3, p: 1 }]);
+  assert.deepEqual([done[3].titleLabel, done[7].titleLabel, done[7].finalPct], ['100%', '0%', 1]);
+});
+
 test('final alerts: the title game gets its own words, other games keep theirs', () => {
   const n = (pts, oppPts, title) => P.finalNote({ me: 'A', opp: 'B', pts, oppPts, title }).title;
   assert.equal(n(100, 90, true), '🏆 You won the championship!');

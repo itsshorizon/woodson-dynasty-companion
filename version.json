@@ -1,8 +1,8 @@
 {
-  "version": "1.52.0",
-  "title": "🏆 Odds to Win the Chip",
+  "version": "1.52.1",
+  "title": "📈 Title Odds That Match",
   "notes": [
-    "🏆 A new line on Home's title card shows each contender's chance to win the championship, in team colors. It moves with the live semifinal scores.",
-    "📊 It uses ESPN's live win chance for each game, plus how strong each team looks for a possible final."
+    "📈 Title odds in Research and your Briefing now follow the real playoff results. A team that is out shows 0%.",
+    "🏆 They match the title line on Home, and both move with the live scores."
   ]
 }

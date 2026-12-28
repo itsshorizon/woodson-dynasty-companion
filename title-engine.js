@@ -101,10 +101,27 @@
     return out.map((n, i) => (n < 1 && ps[i] > 0 ? '<1%' : n > 99 && ps[i] < 1 ? '>99%' : `${n}%`));
   }
 
+  /**
+   * Research odds rows with the playoffs so far laid over them: teams that are
+   * out drop to 0, and the rest get the title line's own numbers and labels.
+   * odds: { [id]: { titlePct, finalPct, ... } }; race and sides as above; list from titleOdds.
+   */
+  function applyRace(odds, race, sides, list) {
+    const labels = pctLabels(list.map((t) => t.p));
+    const out = {};
+    Object.keys(odds).forEach((id) => {
+      const i = list.findIndex((t) => String(t.id) === id);
+      const reach = sides.flat().find((t) => String(t.id) === id)?.p || 0;
+      const title = race.champion == null ? (i < 0 ? 0 : list[i].p) : String(race.champion) === id ? 1 : 0;
+      out[id] = { ...odds[id], finalPct: reach, titlePct: title, titleLabel: race.champion == null && i >= 0 ? labels[i] : `${title * 100}%` };
+    });
+    return out;
+  }
+
   const ordinal = (n) => {
     const t = n % 100;
     return `${n}${t > 10 && t < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
   };
 
-  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, titleOdds, pctLabels, ordinal };
+  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, titleOdds, pctLabels, applyRace, ordinal };
 });

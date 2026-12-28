@@ -65,21 +65,37 @@ function tgMeans() {
   return rsTeamMeans(rows, rsResults(), TC.values?.format?.lineup?.slots || ResearchEngine.DEFAULT_SLOTS).mean;
 }
 
+// Each side of the bracket with its chance to reach the final, and who beats whom there.
+// ESPN's win chances where it has them, else expected scores. Null without either.
+function tgBracket(r, mean) {
+  const beat = (a, b) => winProbFallback(mean[a], mean[b]);
+  const homeP = (m, g) => m?.home.winProb ?? (mean ? beat(g.home.teamId, g.away.teamId) : null);
+  if (r.game) {
+    const p = homeP(findMatchup(tgKey(r.game)), r.game);
+    return p == null ? null : { sides: [[{ id: r.game.away.teamId, p: 1 }], [{ id: r.game.home.teamId, p: 1 }]], beat: () => 1 - p };
+  }
+  if (!mean) return null;
+  if (r.phase !== 'semis') return { sides: r.finalists.map((id) => [{ id, p: 1 }]), beat };
+  return {
+    sides: r.semis.map((g) => {
+      const p = homeP(findMatchup(tgKey(g)), g);
+      return [{ id: g.away.teamId, p: 1 - p }, { id: g.home.teamId, p }];
+    }),
+    beat,
+  };
+}
+
 // [{ id, p }] for every team still alive, or null when a number is missing.
 function tgOdds(r) {
-  const m = r.game && findMatchup(tgKey(r.game));
-  if (r.game) {
-    if (m?.home.winProb == null) return null;
-    return TitleEngine.titleOdds([[{ id: m.away.teamId, p: 1 }], [{ id: m.home.teamId, p: 1 }]], () => 1 - m.home.winProb);
-  }
-  const semis = r.semis.map((g) => findMatchup(tgKey(g)));
-  let sides = r.finalists.map((id) => [{ id, p: 1 }]);
-  if (r.phase === 'semis') {
-    if (semis.some((s) => s?.home.winProb == null)) return null;
-    sides = semis.map((s) => ['away', 'home'].map((x) => ({ id: s[x].teamId, p: s[x].winProb })));
-  }
-  const mean = tgMeans();
-  return mean && TitleEngine.titleOdds(sides, (a, b) => winProbFallback(mean[a], mean[b]));
+  const b = tgBracket(r, r.game && findMatchup(tgKey(r.game))?.home.winProb != null ? null : tgMeans());
+  return b && TitleEngine.titleOdds(b.sides, b.beat);
+}
+
+// Research's odds, once the playoffs reach the semifinals (research.js rsModel).
+function tgResearchOdds(odds, mean) {
+  const r = TitleEngine.race(tgSchedule(), state.lastWeek);
+  const b = r && tgBracket(r, mean);
+  return b ? TitleEngine.applyRace(odds, r, b.sides, TitleEngine.titleOdds(b.sides, b.beat)) : odds;
 }
 
 // order: show them in this order (the title game), else best first.
@@ -252,6 +268,7 @@ function renderTitleCard() {
     const at = act ? $$('button', el).indexOf(act) : -1;
     el.innerHTML = html;
     if (act) (sel ? $(sel, el) : $$('button', el)[at])?.focus({ preventScroll: true });
+    renderBriefing(); // it shows title odds too
   }
   wireScoreboard(el);
   const scoreboardClick = el.onclick;
