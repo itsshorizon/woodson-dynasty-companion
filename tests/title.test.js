@@ -88,7 +88,7 @@ function loadJobs({ boxes, sent }) {
     './espn': { boxscores: async (w) => boxes[w] }, './send': { devices: async () => { if (boxes.down) throw new Error('down'); return []; }, deliver: async (db, ctx, item, opts) => { sent.push({ item, opts }); } },
   };
   const load = Module._load;
-  Module._load = (id, parent, ...rest) => (parent?.filename === path.join(dir, 'jobs.js') && fakes[id] ? fakes[id] : load(id, parent, ...rest));
+  Module._load = (id, parent, ...rest) => (parent && path.dirname(parent.filename) === dir && fakes[id] ? fakes[id] : load(id, parent, ...rest));
   try { delete require.cache[path.join(dir, 'jobs.js')]; return require(path.join(dir, 'jobs.js')); } finally { Module._load = load; }
 }
 
