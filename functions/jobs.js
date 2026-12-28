@@ -5,7 +5,7 @@ const LEAGUE = require('./lib/league');
 const A = require('./lib/activity-engine');
 const E = require('./espn');
 const C = require('./config');
-const { deliver } = require('./send');
+const { deliver, devices } = require('./send');
 
 const MIN = 60e3;
 const starters = (list) => (list || []).filter((p) => p.slot !== 'BE' && p.slot !== 'IR');
@@ -202,7 +202,8 @@ async function announceChampion(db, ctx, m, box, hour) {
   const { matchups } = m.week === m.lastWeek ? box : await E.boxscores(m.lastWeek, m.lastWeek);
   const r = P.crowned(matchups);
   if (!r) return;
-  await ref.set({ ...r, u: Date.now() }); // first, so a failed send can't repeat it for everyone
+  await devices(db, ctx); // if this read fails, the next poll tries again
+  await ref.set({ ...r, u: Date.now() }); // before sending, so a failed send can't repeat it for everyone
   await deliver(db, ctx, {
     cats: ['final'], title: `🏆 ${teamName(m, r.champion)} are the ${C.SEASON} champions`,
     body: `${fmt(r.pts)} to ${fmt(r.oppPts)} over ${teamName(m, r.runnerUp)}. Tap to see the road to the title.`,

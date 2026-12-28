@@ -85,7 +85,7 @@ function loadJobs({ boxes, sent }) {
   const dir = path.join(__dirname, '..', 'functions');
   const fakes = {
     './lib/push-engine': P, './lib/league': require('../league.js'), './lib/activity-engine': {},
-    './espn': { boxscores: async (w) => boxes[w] }, './send': { deliver: async (db, ctx, item, opts) => { sent.push({ item, opts }); } },
+    './espn': { boxscores: async (w) => boxes[w] }, './send': { devices: async () => { if (boxes.down) throw new Error('down'); return []; }, deliver: async (db, ctx, item, opts) => { sent.push({ item, opts }); } },
   };
   const load = Module._load;
   Module._load = (id, parent, ...rest) => (parent?.filename === path.join(dir, 'jobs.js') && fakes[id] ? fakes[id] : load(id, parent, ...rest));
@@ -98,7 +98,8 @@ test('the league hears about the champion once, by day, only when official', asy
   const game = { title: true, home: { teamId: 7, score: 101.5 }, away: { teamId: 3, score: 120.25 }, winner: 'UNDECIDED' };
   const other = { title: false, home: { teamId: 1, score: 9 }, away: { teamId: 2, score: 8 }, winner: 'HOME' };
   const box = { matchups: [other, game] };
-  const jobs = loadJobs({ boxes: { 17: box }, sent });
+  const boxes = { 17: box };
+  const jobs = loadJobs({ boxes, sent });
   const m = { week: 17, lastWeek: 17, teams: { 7: { name: 'Seven' }, 3: { name: 'Three' } } };
   await jobs.announceChampion(db, {}, m, box, 12);
   assert.equal(sent.length, 0, 'not official yet');
@@ -106,6 +107,10 @@ test('the league hears about the champion once, by day, only when official', asy
   await jobs.announceChampion(db, {}, { ...m, week: 16 }, box, 12);
   await jobs.announceChampion(db, {}, m, box, 3);
   assert.equal(sent.length, 0, 'wrong week, or the middle of the night');
+  boxes.down = true;
+  await assert.rejects(jobs.announceChampion(db, {}, m, box, 12));
+  boxes.down = false;
+  assert.equal(sent.length, 0, 'a failed device read leaves it for the next poll');
   // ESPN has moved to week 18 by the time this runs.
   await jobs.announceChampion(db, {}, { ...m, week: 18 }, { matchups: [] }, 12);
   await jobs.announceChampion(db, {}, m, box, 13);

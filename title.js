@@ -7,7 +7,8 @@ const TG_SEEN = 'titleSeen';
 const tgStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tgTeam = (id) => teamById(id) || { id, name: `Team ${id}`, owner: '' };
 const tgName = (id) => escapeHtml(tgTeam(id).name.trim());
-const TG = { html: '', boxAsked: false };
+const TG = { html: '', boxAsked: false, boxFresh: false, historyAsked: false };
+const tgCanParty = () => !tgStill() && !isSimple(); // Simple hides the confetti layer
 
 // The season schedule, with this week's live rows laid over it.
 function tgSchedule() {
@@ -131,7 +132,7 @@ function tgChampHTML(r, schedule) {
   const [w, l] = r.game.home.teamId === id ? [r.game.home, r.game.away] : [r.game.away, r.game.home];
   const past = tgPastTitles(id);
   const box = state.boxscores[r.week];
-  const best = box?.live ? TitleEngine.mvp(box.byTeam[id]) : null;
+  const best = TG.boxFresh && box?.live ? TitleEngine.mvp(box.byTeam[id]) : null;
   const road = TitleEngine.road(schedule, id).map((g) => `<li><span class="tg-wk">Wk ${g.week}</span>${g.bye
     ? '<b>First-round bye</b>'
     : `<b>${tgName(g.opp)}</b><span>${g.pts.toFixed(1)} to ${g.oppPts.toFixed(1)}</span>`}</li>`).join('');
@@ -153,13 +154,13 @@ function tgChampHTML(r, schedule) {
       ${state.historyLoaded ? `<section><h3>Roll of champions</h3><ol class="tg-list tg-roll">${roll}</ol></section>` : ''}
     </div>
     ${rxBar('game', key, 'tg-rx')}
-    <button type="button" class="tg-btn tg-party" data-party>🎉 Celebrate</button>
+    ${tgCanParty() ? '<button type="button" class="tg-btn tg-party" data-party>🎉 Celebrate</button>' : ''}
     ${tgActions(m, key)}`;
 }
 const tgHead = (p) => `<img class="tg-face" src="${CONFIG.ESPN_HEADSHOT}${p.id}.png" alt="" onerror="this.remove()" />`;
 
 function tgConfetti() {
-  if (tgStill()) return;
+  if (!tgCanParty()) return;
   const el = $('#title-card');
   const box = el.getBoundingClientRect();
   const gold = ['#ffd76a', '#ffb020', '#fff3c4', '#a8ff3d', '#2563ff'];
@@ -168,7 +169,7 @@ function tgConfetti() {
 
 // Once per phone, the first time the champion is on screen.
 function tgFirstLook() {
-  if (document.body.dataset.theme !== 'home' || document.visibilityState !== 'visible') return;
+  if (!tgCanParty() || document.body.dataset.theme !== 'home' || document.visibilityState !== 'visible') return;
   try {
     if (localStorage.getItem(TG_SEEN) === String(CONFIG.SEASON)) return;
     localStorage.setItem(TG_SEEN, String(CONFIG.SEASON));
@@ -186,8 +187,10 @@ function renderTitleCard() {
   el.hidden = !r;
   if (!r) { TG.html = ''; return; }
   // Past titles come from the Vault's history; it is saved with the app, so this is quick.
-  if (!state.historyLoaded && !TG.historyAsked) { TG.historyAsked = true; ensureHistoryLoaded().then(renderTitleCard); }
-  if (r.phase === 'final' && !TG.boxAsked) { TG.boxAsked = true; loadBoxscores(r.week, !state.boxscores[r.week]?.live).then(renderTitleCard); }
+  if (!state.historyLoaded && !TG.historyAsked) { TG.historyAsked = true; ensureHistoryLoaded().then(() => { renderTitleCard(); TG.historyAsked = state.historyLoaded; }); }
+  // Always a fresh copy: one saved mid-game would name the wrong MVP. The flags clear
+  // after the redraw, so a failed load is tried again on the next update, not in a loop.
+  if (r.phase === 'final' && !TG.boxAsked) { TG.boxAsked = true; loadBoxscores(r.week, true).then((b) => { TG.boxFresh = !!b?.live; renderTitleCard(); TG.boxAsked = TG.boxFresh; }); }
   // Finalists see their game here, so the regular score card would show it twice.
   if (r.game && r.finalists.includes(state.myTeamId) && r.week === state.currentWeek) $('#home-score').hidden = true;
 
