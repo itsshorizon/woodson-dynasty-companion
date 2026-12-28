@@ -1,6 +1,6 @@
 /* Release: run `node scripts/release.js <version>`. It sets CACHE_NAME here,
  * BUILD_ID in app.js, version.json and every ?v= in index.html together. */
-const CACHE_NAME = 'wcc-v1.51.2';
+const CACHE_NAME = 'wcc-v1.51.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -70,6 +70,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Offline with nothing saved: answer with a plain network error, which the app
+// already handles. respondWith(undefined) is its own confusing TypeError.
+const orNetworkError = (hit) => hit || Response.error();
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -85,10 +89,13 @@ self.addEventListener('fetch', (event) => {
     // Network-first for API: fall back to cache when offline
     event.respondWith(
       fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        // Only save good answers, so an outage never replaces the last good copy.
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
         return res;
-      }).catch(() => caches.match(req))
+      }).catch(() => caches.match(req).then(orNetworkError))
     );
     return;
   }
@@ -105,7 +112,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }))
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then(orNetworkError))
     );
     return;
   }

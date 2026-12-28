@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "version": "1.50.1",
+   "title": "🔧 Better Offline",
+   "date": "2026-12-28T00:23:52+00:00",
+   "notes": [
+    "📶 With a weak signal or none, the app keeps your last good scores, trades and values instead of saving over them with an error.",
+    "📚 Commissioner: the end-of-season checklist is corrected. It no longer says to clear the league's trades and newsletters."
+   ]
+  },
+  {
    "version": "1.50.0",
    "title": "📈 Game Flow, Rebuilt",
    "date": "2026-12-23T17:16:53-05:00",
@@ -146,7 +155,7 @@
   {
    "version": "1.39.0",
    "title": "💎 Edge: Find What the League Is Missing",
-   "date": "2026-11-17T01:33:19Z",
+   "date": "2026-11-17T01:33:19+00:00",
    "notes": [
     "💎 New Research tab: Edge. Three deep dives that look for places where the numbers and the market disagree.",
     "⚖️ Now vs Later: every player has a price for this year and a price for the long run. See who scores far more than his price says (buy if you're contending) and who is priced for seasons that aren't here yet (cash in). It builds a swap for you too.",
@@ -160,7 +169,7 @@
   {
    "version": "1.38.0",
    "title": "✨ Cleaner Look + Watchlist, Scouting, Report Cards",
-   "date": "2026-11-17T01:06:44Z",
+   "date": "2026-11-17T01:06:44+00:00",
    "notes": [
     "🎨 A cleaner look. Sections are open now, with one box per trade, deal or matchup. No more boxes inside boxes.",
     "📋 The Briefing got faces: player photos and team logos on every line, grouped into This Week, Your Move, Your Roster, On the Market and Headlines. It also shows who you have out.",
@@ -175,7 +184,7 @@
   {
    "version": "1.37.1",
    "title": "📐 Compact Is Back",
-   "date": "2026-11-17T00:52:26Z",
+   "date": "2026-11-17T00:52:26+00:00",
    "notes": [
     "📐 The Compact layout is back in Settings (the gear, top right). If you used it before, you are already on it again.",
     "✨ Compact now covers the new Briefing, Trades tabs and Season Impact too.",
@@ -185,7 +194,7 @@
   {
    "version": "1.37.0",
    "title": "🧭 A Simpler Map + Season Impact",
-   "date": "2026-11-17T00:35:31Z",
+   "date": "2026-11-17T00:35:31+00:00",
    "notes": [
     "🔮 New: Season Impact. Build a trade and the meter shows what it does to both teams this year: playoff odds, title odds and points per week, before and after. Trade Finder ideas show it too.",
     "📋 Research now opens on your Briefing: one screen with your odds, your next game, the one move to make, who's rising and falling on your roster, a buy-low target and the latest headline. Tap any line for the full story.",
@@ -199,7 +208,7 @@
   {
    "version": "1.36.0",
    "title": "📌 Trade Finder: Must-Includes",
-   "date": "2026-11-17T00:09:30Z",
+   "date": "2026-11-17T00:09:30+00:00",
    "notes": [
     "📌 Trade Finder has a new \"Must include\" box. Name one or two of your players or picks, one or two of theirs, or both, and every deal it suggests will have them in it.",
     "🔎 Want a certain player but not sure who has him? Leave the team on \"Any team\" and pick him under \"From them\". The Finder picks the team for you.",
@@ -249,7 +258,7 @@
   {
    "version": "1.32.0",
    "title": "🗺️ Your Plan",
-   "date": "2026-10-29T14:43:45Z",
+   "date": "2026-10-29T14:43:45+00:00",
    "notes": [
     "🗺️ Research → Plan (was Moves) opens with your strategy paths: Push now, Sell high and reload, or Hold and tweak. Each one is written from your real numbers, recommends one based on your approach, and comes with fair offers you can load into the Trade Desk.",
     "🛒 Buy targets come from teams likely to sell, and sell-high offers go first to contenders thin at that position.",
@@ -261,7 +270,7 @@
   {
    "version": "1.31.0",
    "title": "🧭 Identity, Market and the League Map",
-   "date": "2026-10-29T14:39:04Z",
+   "date": "2026-10-29T14:39:04+00:00",
    "notes": [
     "🧭 Research → Outlook opens with your Team Identity: a Win now score and a Future score, and what the data says you are (All-in, Contend, On the fence, Retool or Rebuild).",
     "🎚️ Pick your own approach. It steers Moves, Market and the Trade Finder, and it's saved on your device only.",
@@ -274,7 +283,7 @@
   {
    "version": "1.30.0",
    "title": "🔬 Under the Hood",
-   "date": "2026-10-29T14:33:52Z",
+   "date": "2026-10-29T14:33:52+00:00",
    "notes": [
     "🔬 Every player card now has an Under the Hood section: expected points vs. actual points in our league's scoring, TDs vs. expected TDs, catch rate over expected and aDOT.",
     "📈 Usage trends: snap %, target share, rush share and expected points, season vs. the last 3 games, with weekly sparklines and red-zone share.",
@@ -287,7 +296,7 @@
   {
    "version": "1.29.0",
    "title": "💬 Activity, Chat and Reactions",
-   "date": "2026-10-29T12:54:01Z",
+   "date": "2026-10-29T12:54:01+00:00",
    "notes": [
     "💬 New Activity tab: every trade (with its grade), add, drop, weekly final and newsletter in one feed, newest first. Filter by Chat, Trades, Moves, Scores or News.",
     "🗣️ League chat lives at the top of Activity. Pick your team, talk your trash, delete your own messages.",
@@ -298,7 +307,7 @@
   {
    "version": "1.28.0",
    "title": "🧠 Moves, News and Ask Claude",
-   "date": "2026-10-21T02:09:14Z",
+   "date": "2026-10-21T02:09:14+00:00",
    "notes": [
     "🧠 Research → Moves tells you what to do: sell aging value when your window is closing, buy at a thin position when you're contending, turn surplus into a starter, or grab a hot waiver add. Each one comes with real, fair offers from the trade calculator. Tap Load into proposal to open it on the Trade Desk.",
     "📰 Research → News shows recent articles on your players, refreshed every morning and Sunday at noon. Player cards show the latest news too.",
@@ -308,7 +317,7 @@
   {
    "version": "1.27.0",
    "title": "🔬 My Team Is Now Research",
-   "date": "2026-10-21T02:04:42Z",
+   "date": "2026-10-21T02:04:42+00:00",
    "notes": [
     "🔬 My Team is now Research. Everything that was there lives under Overview.",
     "📈 New Outlook view: record and ranks, playoff odds from 2,000 simulated seasons, luck vs. all-play, and your last-3 scoring.",
@@ -321,7 +330,7 @@
   {
    "version": "1.26.0",
    "title": "🧲 Waivers Are Here",
-   "date": "2026-10-21T01:59:08Z",
+   "date": "2026-10-21T01:59:08+00:00",
    "notes": [
     "🧲 New Waivers view on the Rosters tab. Every unrostered QB, RB, WR and TE, with dynasty value, PPG, last-3-week average, % rostered and waiver status.",
     "🔥 Filter by position and sort by value, win-now, last 3, PPG, % rostered or age. Trending players get a flag.",
@@ -357,7 +366,7 @@
   {
    "version": "1.24.1",
    "title": "📱 Fits Smaller Phones",
-   "date": "2026-10-07T00:07:08Z",
+   "date": "2026-10-07T00:07:08+00:00",
    "notes": [
     "📱 The top bar now fits on smaller phones. The page no longer slides sideways, and pop-ups fit on screen again."
    ]
@@ -399,7 +408,7 @@
   {
    "version": "1.21.1",
    "title": "🔧 Updates Load Cleanly",
-   "date": "2026-10-04T20:58:38Z",
+   "date": "2026-10-04T20:58:38+00:00",
    "notes": [
     "🛠️ FIXED: after an update, some devices showed a half-old, half-new page (wrong Standings layout, flickering). Updates now load all at once.",
     "⚡ The app no longer loads twice on your first visit.",
@@ -409,7 +418,7 @@
   {
    "version": "1.21.0",
    "title": "🧭 A Cleaner Standings Page",
-   "date": "2026-10-04T20:51:09Z",
+   "date": "2026-10-04T20:51:09+00:00",
    "notes": [
     "📐 New Compact layout: tap the W logo in the top corner to switch. Tighter rows, smaller photos, more on screen. Tap it again to go back. Your choice is saved on this device.",
     "🏈 This Week's scores now come right after the headline. Leaderboard and the Luck Index follow.",
@@ -464,7 +473,7 @@
   {
    "version": "1.16.1",
    "title": "🍀 Luck, Fixed",
-   "date": "2026-10-03T20:55:41Z",
+   "date": "2026-10-03T20:55:41+00:00",
    "notes": [
     "🛠️ FIXED: the Schedule Luck chart had its up/down flipped, so teams landed in the wrong quadrant. Same fix in the Vault's Career Luck Matrix.",
     "🍀 New luck badge on every team: wins above (+) or below (−) what your weekly scores earned.",
@@ -507,7 +516,7 @@
   {
    "version": "1.13.1",
    "title": "🛡️ Custom Logos Fixed",
-   "date": "2026-10-03T18:41:38Z",
+   "date": "2026-10-03T18:41:38+00:00",
    "notes": [
     "🖼️ Custom team logos now load. The app keeps its own copy, refreshed nightly.",
     "⭐ Your team logo now sits next to your name on My Team."
@@ -516,7 +525,7 @@
   {
    "version": "1.13.0",
    "title": "🎨 Fresh Coat of Paint",
-   "date": "2026-10-03T18:27:23Z",
+   "date": "2026-10-03T18:27:23+00:00",
    "notes": [
     "🏈 Tap any matchup in This Week to see both lineups, player by player.",
     "🛡️ Team logos now show on the leaderboard, scores, rosters, and trade dropdowns.",

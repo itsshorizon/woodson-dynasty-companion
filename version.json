@@ -1,8 +1,8 @@
 {
-  "version": "1.51.2",
-  "title": "🗓️ Ready for Next Season",
+  "version": "1.51.3",
+  "title": "🔧 Better Offline",
   "notes": [
-    "📰 The front page will put next season's Week 1 newsletter on top, where it belongs. Last season's issues stay in the archive with their year.",
-    "🔧 Commissioner: the season is now set in one place, league.js."
+    "📶 With a weak signal or none, the app keeps your last good scores, trades and values instead of saving over them with an error.",
+    "📚 Commissioner: the end-of-season checklist is corrected. It no longer says to clear the league's trades and newsletters."
   ]
 }
