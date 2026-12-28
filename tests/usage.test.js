@@ -55,5 +55,6 @@ test('a team that answers twice counts once, newest answer wins', () => {
 });
 
 test('the server counts the poll the app is asking', () => {
+  require('../functions/copy-engines.js'); // config.js reads lib/league.js, which only exists after this
   assert.ok(require('../functions/config.js').POLLS.includes(LEAGUE.poll.id));
 });

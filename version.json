@@ -1,8 +1,8 @@
 {
-  "version": "1.51.1",
-  "title": "🛡️ Safer Trades",
+  "version": "1.51.2",
+  "title": "🗓️ Ready for Next Season",
   "notes": [
-    "🛡️ Accepting a trade now checks who owns every pick first. An old offer can't move a pick that has already been traded to someone else.",
-    "📣 If a pick has moved, the app tells you which one and who has it. Nothing changes until you send a new offer."
+    "📰 The front page will put next season's Week 1 newsletter on top, where it belongs. Last season's issues stay in the archive with their year.",
+    "🔧 Commissioner: the season is now set in one place, league.js."
   ]
 }

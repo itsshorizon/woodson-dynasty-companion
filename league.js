@@ -12,6 +12,14 @@ const LEAGUE = {
   shortName: 'Woodson Clan',
   provider: 'ESPN',
 
+  // The season everything runs on: the app, the data job and the alerts all read
+  // this one line. Change it once next year's league exists on ESPN, then
+  // redeploy the functions. DRAFT_YEARS in app.js moves later, after the rookie draft.
+  season: 2026,
+  // The season of the first row in the newsletter tab (see StoryEngine.datedIssues).
+  // It does not roll over; change it only if older rows are ever removed.
+  newsletterSince: 2026,
+
   // Where moves are really made. On a phone with the ESPN Fantasy app, these open it.
   links: {
     lineup: (season, teamId) => `https://fantasy.espn.com/football/team?leagueId=196674771&teamId=${teamId}&seasonId=${season}`,

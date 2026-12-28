@@ -22,7 +22,7 @@ const path = require('path');
 const L = require('./season-lib.js');
 
 const LEAGUE_ID = '196674771';
-const SEASON = Number(process.env.SEASON || 2026);
+const SEASON = Number(process.env.SEASON || require('../league').season);
 const OUT = path.join(__dirname, '..', 'data', 'seasons');
 const ESPN = `${L.API}/seasons/${SEASON}/segments/0/leagues/${LEAGUE_ID}`;
 const RECHECK = 2;
