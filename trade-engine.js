@@ -420,6 +420,11 @@
    *              Up to 2 per side (the biggest deal is 2 for 2). Must-includes
    *              skip the type filters and the "worth more than a waiver
    *              pickup" cut: the user asked for them by name.
+   *   getPos?:   'QB' | 'RB' | 'WR' | 'TE'  every deal must bring back a player
+   *              at this position (a mustGet at the position already counts).
+   *              He is the main piece: no add-on is worth more than he is.
+   *              Skips the get type filter, which then covers only the other piece.
+   *   perTarget? with getPos: most deals to return per player found (default 3)
    *   give?: { players, picks }  asset types I'm willing to give (default both)
    *   get?:  { players, picks }  asset types I want back (default both)
    *   shapes?: ['1-1','1-2','2-1','2-2']  "give-get" piece counts (default all)
@@ -450,7 +455,8 @@
     const mineAll = rank(opts.mine);
     const myBest = mineAll.length ? mineAll[0].v.value : 0;
     const mine = mineAll.filter(typeOk(giveTypes)).slice(0, 14);
-    const theirs = rank(opts.theirs).filter(typeOk(getTypes)).slice(0, 14);
+    const theirsAll = rank(opts.theirs);
+    const theirs = theirsAll.filter(typeOk(getTypes)).slice(0, 14);
     const keyOf = (x) => assetValue(x, ctx).key;
     const uniq = (list) => list.filter((x, i) => list.findIndex((y) => keyOf(y) === keyOf(x)) === i);
     const mustGet = uniq((opts.mustGet || []).concat(opts.target ? [opts.target] : []));
@@ -467,9 +473,16 @@
     };
     const theirPool = theirs.map((x) => x.a);
     const myPool = mine.map((x) => x.a);
-    const wantSets = []
-      .concat(shapes.has('1-1') || shapes.has('2-1') ? setsWith(mustGet, theirPool, 1, 14) : [])
-      .concat(shapes.has('1-2') || shapes.has('2-2') ? setsWith(mustGet, theirPool, 2, 8) : []);
+    // Shopping for a position: each player there takes a turn as the must-get.
+    const atPos = (x) => x.type === 'player' && assetValue(x, ctx).pos === opts.getPos;
+    const posSearch = !!opts.getPos && !mustGet.some(atPos);
+    const valueOf = (x) => assetValue(x, ctx).value;
+    const typed = theirsAll.filter(typeOk(getTypes)).map((x) => x.a);
+    const addOnsFor = (must) => typed.filter((x) => valueOf(x) <= valueOf(must[must.length - 1]));
+    const mustGets = posSearch ? theirsAll.map((x) => x.a).filter(atPos).map((x) => mustGet.concat([x])) : [mustGet];
+    const wantSets = mustGets.flatMap((must) => []
+      .concat(shapes.has('1-1') || shapes.has('2-1') ? setsWith(must, theirPool, 1, 14) : [])
+      .concat(shapes.has('1-2') || shapes.has('2-2') ? setsWith(must, posSearch ? addOnsFor(must) : theirPool, 2, posSearch ? 14 : 8) : []));
     const giveSingles = setsWith(mustGive, myPool, 1, 14);
     const givePairs = setsWith(mustGive, myPool, 2, mustGive.length ? 14 : 10);
 
@@ -507,8 +520,10 @@
       }
     }
     const tilt = Math.max(-1, Math.min(1, Number(opts.tilt) || 0));
+    const bandRank = (r) => Math.max(0, ctx.bands.findIndex((b) => b.key === r.band.key));
     if (tilt === 0) {
-      results.sort((x, y) => y.mutual - x.mutual || Math.abs(x.edge) - Math.abs(y.edge));
+      // A position search keeps only a few deals per player, so the fairest must lead.
+      results.sort((x, y) => (posSearch ? bandRank(x) - bandRank(y) : 0) || y.mutual - x.mutual || Math.abs(x.edge) - Math.abs(y.edge));
     } else {
       // c converts dynasty points into win-now points: total win-now value over
       // total dynasty value across both pools. (Win-now cost is divided by c to
@@ -519,7 +534,6 @@
         totNow += v.winNow || 0; totDyn += v.value || 0;
       }
       const c = totDyn > 0 && totNow > 0 ? totNow / totDyn : 1;
-      const bandRank = (r) => Math.max(0, ctx.bands.findIndex((b) => b.key === r.band.key));
       const mag = Math.abs(tilt);
       // Win now: myNow minus the dynasty cost, discounted as tilt rises (free at 1).
       // Later: myDyn minus the win-now cost the same way.
@@ -536,6 +550,16 @@
     }
     // Show variety: one package per set of players you'd get. When the get side
     // is pinned, vary the give side instead; when both are pinned, keep them all.
+    if (posSearch) {
+      // Vary the player found: a few ways to pay for each one.
+      const perTarget = opts.perTarget || 3;
+      const count = {};
+      return results.filter((r) => {
+        const k = r.get.filter(atPos).map((x) => assetValue(x, ctx)).sort((x, y) => y.value - x.value)[0].key;
+        count[k] = (count[k] || 0) + 1;
+        return count[k] <= perTarget;
+      }).slice(0, limit);
+    }
     const seenSide = new Set();
     return results.filter((r) => {
       const side = mustGet.length && mustGive.length ? r.get.concat(r.give) : mustGet.length ? r.give : r.get;

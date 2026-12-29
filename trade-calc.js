@@ -1344,6 +1344,44 @@ function tcRunShop() {
 const TC_MUST_MAX = 2;
 TC.must = { give: [], get: [] };
 
+/* "Find a QB": any deal has to bring back a player at this position. What you
+ * pay with is the same setting as the "You give" filter. Kept for the session. */
+const TC_FIND_POSITIONS = ['QB', 'RB', 'WR', 'TE'];
+TC.findPos = '';
+const tcAPos = (pos) => `${pos === 'RB' ? 'an' : 'a'} ${pos}`;
+const TC_PAY = {
+  picks: { label: 'Picks', givePlayers: false, givePicks: true },
+  players: { label: 'Players', givePlayers: true, givePicks: false },
+  either: { label: 'Either', givePlayers: true, givePicks: true },
+};
+
+function tcPayMode(f) {
+  return f.givePlayers && f.givePicks ? 'either' : f.givePicks ? 'picks' : 'players';
+}
+
+function tcFindPosHTML() {
+  const pay = tcPayMode(tcFinderFilters());
+  const posChip = (p) => `<button type="button" class="tv-pos-btn ${TC.findPos === p ? 'on' : ''}" data-pos="${p}" data-find-pos="${p}" aria-pressed="${TC.findPos === p}">${p}</button>`;
+  const payChip = (k) => `<button type="button" class="tv-filter ${pay === k ? 'on' : ''}" data-find-pay="${k}" aria-pressed="${pay === k}">${TC_PAY[k].label}</button>`;
+  return `
+    <div class="tv-must-h">Find a position <span class="tv-dim">optional</span></div>
+    <div class="tv-pos-row" role="group" aria-label="Position to find">${TC_FIND_POSITIONS.map(posChip).join('')}</div>
+    ${TC.findPos ? `<div class="tv-must-row tv-pay-row"><span class="lbl">Pay with</span><div class="tv-pay-picks">${Object.keys(TC_PAY).map(payChip).join('')}</div></div>` : ''}`;
+}
+
+function tcFindPosClick(e) {
+  const pos = e.target.closest('[data-find-pos]');
+  const pay = e.target.closest('[data-find-pay]');
+  if (pos) TC.findPos = TC.findPos === pos.dataset.findPos ? '' : pos.dataset.findPos;
+  else if (pay) {
+    const { givePlayers, givePicks } = TC_PAY[pay.dataset.findPay];
+    tcSaveFinderFilters({ ...tcFinderFilters(), givePlayers, givePicks });
+  } else return false;
+  tcRenderFinderMust();
+  tcRenderFinderFilters();
+  return true;
+}
+
 function tcMustName(a) {
   return a.type === 'pick' ? a.label.replace(/ \(.*?\)/, '').replace(/ · via .*/, '') : (tcPlayer(a.id)?.n || a.name);
 }
@@ -1387,7 +1425,8 @@ function tcRenderFinderMust() {
       </select>`;
     return `<div class="tv-must-row"><span class="lbl">${label}</span><div class="tv-must-picks">${chips}${add}</div></div>`;
   };
-  host.innerHTML = `
+  $('#finder-run').textContent = TC.findPos ? `🔍 Find ${tcAPos(TC.findPos)}` : '🔍 Find Fair Trades';
+  host.innerHTML = `${tcFindPosHTML()}
     <div class="tv-must-h">Must include <span class="tv-dim">optional</span></div>
     ${row('give', 'From you', mine, '+ One of yours')}
     ${row('get', 'From them', theirs, partner ? '+ One of theirs' : '+ A player you want', partner ? null : (x) => x.team.name.trim())}`;
@@ -1403,6 +1442,7 @@ function tcRenderFinderMust() {
     tcRenderFinderMust();
   };
   host.onclick = (e) => {
+    if (tcFindPosClick(e)) return;
     const btn = e.target.closest('[data-must-remove]');
     if (!btn) return;
     TC.must[btn.dataset.mustSide] = TC.must[btn.dataset.mustSide].filter((k) => k !== btn.dataset.mustRemove);
@@ -1425,7 +1465,10 @@ const TC_FINDER_DEFAULTS = {
 function tcFinderFilters() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(TC_FINDER_KEY) || 'null'); } catch (e) { /* storage blocked */ }
-  return { ...TC_FINDER_DEFAULTS, ...(saved || {}) };
+  const f = { ...TC_FINDER_DEFAULTS, ...(saved || {}) };
+  // Picks for picks only works while a position search guarantees a player back.
+  if (!f.givePlayers && !f.getPlayers && !TC.findPos) f.getPlayers = true;
+  return f;
 }
 
 // Now <-> Later dial. Five stops; the saved value is the tilt itself.
@@ -1468,8 +1511,8 @@ function tcRenderFinderFilters() {
   const chip = (key, label, on) => `<button type="button" class="tv-filter ${on ? 'on' : ''}" data-filter="${key}" aria-pressed="${on}">${label}</button>`;
   const shape = (v, label) => chip(`shape:${v}`, label, f.shapes.includes(v));
   host.innerHTML = tcDialHTML(f) + `
-    <div class="tv-filter-row"><span class="lbl">You give</span>${chip('givePlayers', 'Players', f.givePlayers)}${chip('givePicks', 'Picks', f.givePicks)}</div>
-    <div class="tv-filter-row"><span class="lbl">You get</span>${chip('getPlayers', 'Players', f.getPlayers)}${chip('getPicks', 'Picks', f.getPicks)}</div>
+    ${TC.findPos ? '' : `<div class="tv-filter-row"><span class="lbl">You give</span>${chip('givePlayers', 'Players', f.givePlayers)}${chip('givePicks', 'Picks', f.givePicks)}</div>`}
+    <div class="tv-filter-row"><span class="lbl">${TC.findPos ? 'Add-on' : 'You get'}</span>${chip('getPlayers', 'Players', f.getPlayers)}${chip('getPicks', 'Picks', f.getPicks)}</div>
     <div class="tv-filter-row"><span class="lbl">Deal size</span>${shape('1-1', '1 for 1')}${shape('2-1', 'Give 2, get 1')}${shape('1-2', 'Give 1, get 2')}${shape('2-2', '2 for 2')}</div>`;
   host.onclick = (e) => {
     const stop = e.target.closest('[data-tilt]');
@@ -1493,8 +1536,8 @@ function tcRenderFinderFilters() {
       cur[key] = !cur[key];
       // Each side needs something to trade.
       if (!cur.givePlayers && !cur.givePicks) { toast('You have to give something', 'error'); return; }
-      if (!cur.getPlayers && !cur.getPicks) { toast('You have to get something', 'error'); return; }
-      if (!cur.givePlayers && !cur.getPlayers) { toast('Pick-for-pick swaps are off the table. Keep players on one side', 'error'); return; }
+      if (!cur.getPlayers && !cur.getPicks) { toast(TC.findPos ? 'Keep one add-on type. For no add-on, use a deal size where you get 1' : 'You have to get something', 'error'); return; }
+      if (!cur.givePlayers && !cur.getPlayers && !TC.findPos) { toast('Pick-for-pick swaps are off the table. Keep players on one side', 'error'); return; }
     }
     tcSaveFinderFilters(cur);
     tcRenderFinderFilters();
@@ -1593,12 +1636,21 @@ function tcRunFinder() {
   const mustGive = mine.filter((a) => TC.must.give.includes(tcAssetKey(a)));
   const mustGetKeys = partnerId ? TC.must.get : [];
   const pinned = mustGive.length + mustGetKeys.length > 0;
+  const getPos = TC.findPos;
+  // A named player at the position already counts; otherwise he takes a spot on their side.
+  const posNamed = getPos && partnerId && tcTeamAssets(teamById(partnerId))
+    .some((a) => a.type === 'player' && mustGetKeys.includes(tcAssetKey(a)) && TradeEngine.assetValue(a, TC.ctx).pos === getPos);
+  const getCount = mustGetKeys.length + (getPos && !posNamed ? 1 : 0);
+  if (getCount > TC_MUST_MAX) {
+    out.innerHTML = empty(`You named two pieces from them and neither is ${tcAPos(getPos)}. Deals top out at 2 for 2, so drop one or turn off the ${getPos} search.`);
+    return;
+  }
   // Two named on one side can't fit a 1-piece deal. If the saved deal sizes
   // rule out every shape that fits, use the ones that do instead of nothing.
-  const fits = (sh) => Number(sh[0]) >= mustGive.length && Number(sh[2]) >= mustGetKeys.length;
+  const fits = (sh) => Number(sh[0]) >= mustGive.length && Number(sh[2]) >= getCount;
   const shapes = f.shapes.some(fits) ? f.shapes.filter(fits) : TC_FINDER_DEFAULTS.shapes.filter(fits);
   const tilt = tcFinderTilt(f).tilt;
-  out.innerHTML = loading('Looking for fair trades...');
+  out.innerHTML = loading(getPos ? `Looking for ${tcAPos(getPos)}...` : 'Looking for fair trades...');
   // Let the loading state paint before the search runs.
   setTimeout(() => {
     let results = [];
@@ -1606,7 +1658,7 @@ function tcRunFinder() {
       const theirs = tcTeamAssets(partner);
       const mustGet = theirs.filter((a) => mustGetKeys.includes(tcAssetKey(a)));
       const found = TradeEngine.findTrades({
-        mine, theirs, mustGive, mustGet,
+        mine, theirs, mustGive, mustGet, getPos, perTarget: partnerId ? 3 : 1,
         myWindow, theirWindow: tcWindowFor(partner.id).label,
         give: { players: f.givePlayers, picks: f.givePicks },
         get: { players: f.getPlayers, picks: f.getPicks },
@@ -1627,7 +1679,8 @@ function tcRunFinder() {
     results = results.filter((r) => {
       const g = keyOf(r.give);
       // With must-includes the give side repeats on purpose.
-      if ((giveCount[g] || 0) >= (pinned ? 8 : 1)) return false;
+      // Shopping a position, the same offer can be right for a few different players.
+      if ((giveCount[g] || 0) >= (pinned ? 8 : getPos ? 3 : 1)) return false;
       if (!partnerId && (partnerCount[r.partner.id] || 0) >= 2) return false;
       giveCount[g] = (giveCount[g] || 0) + 1;
       partnerCount[r.partner.id] = (partnerCount[r.partner.id] || 0) + 1;
@@ -1637,6 +1690,8 @@ function tcRunFinder() {
     if (!results.length) {
       out.innerHTML = empty(tilt !== 0
           ? `No fair deals ${tilt > 0 ? 'add to this season' : 'add long-term value'} with these filters. Move the dial one stop toward Balanced, or loosen the filters.`
+          : getPos && !pinned
+          ? `No ${getPos} deal short of a fleece${f.givePlayers ? '' : ' for picks alone'}. Try ${f.givePlayers && f.givePicks ? 'more deal sizes or another team' : 'paying with Either, or more deal sizes'}.`
           : pinned
           ? 'No deal short of a fleece includes everything you named. Try a bigger deal size, allow picks, or drop a must-include.'
           : 'No deals short of a fleece with these filters. Try loosening them.');
