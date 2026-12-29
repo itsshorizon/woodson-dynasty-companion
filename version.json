@@ -1,8 +1,7 @@
 {
-  "version": "1.53.1",
-  "title": "🛡️ New App Icon",
+  "version": "1.53.2",
+  "title": "🛡️ Shield Up Top",
   "notes": [
-    "🛡️ The Woodson shield is now the app icon and shows on notifications.",
-    "📲 Android can take a day or more to swap the icon. To get it now, remove the app from your Home Screen and add it again."
+    "🛡️ The Woodson shield replaces the W badge at the top of the app, so it matches the new app icon."
   ]
 }

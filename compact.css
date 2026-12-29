@@ -23,12 +23,7 @@
   padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
 }
 [data-density="compact"] .brand { gap: 8px; min-width: 0; }
-[data-density="compact"] .logo-dot {
-  width: 24px; height: 24px;
-  border-radius: 6px;
-  box-shadow: 0 0 10px var(--green-glow), 1px 1px 0 var(--blue);
-}
-[data-density="compact"] .logo-dot::after { font-size: 13px; }
+[data-density="compact"] .logo-dot { width: 22px; height: 30px; }
 [data-density="compact"] .app-header h1 {
   font-size: 16px;
   white-space: nowrap;
