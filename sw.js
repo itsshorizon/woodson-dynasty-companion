@@ -1,6 +1,6 @@
 /* Release: run `node scripts/release.js <version>`. It sets CACHE_NAME here,
  * BUILD_ID in app.js, version.json and every ?v= in index.html together. */
-const CACHE_NAME = 'wcc-v1.53.0';
+const CACHE_NAME = 'wcc-v1.53.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -139,8 +139,8 @@ self.addEventListener('push', (event) => {
     body: d.body || '',
     tag: d.tag || undefined,
     renotify: !!d.tag,
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    icon: 'icon-shield-192.png',
+    badge: 'icon-shield-192.png',
     actions: (d.actions || []).map(({ action, title }) => ({ action, title })),
     data: { url: d.url || './', actions: d.actions || [] },
   }));
