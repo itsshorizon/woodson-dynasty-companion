@@ -342,3 +342,41 @@ test('reportCard: clear winner, even, partial, empty', () => {
   const none = TE.reportCard({ aGot: [], bGot: [] });
   assert.deepEqual(none, { a: { then: 0, now: 0, delta: 0 }, b: { then: 0, now: 0, delta: 0 }, swing: 0, winner: null, partial: false });
 });
+
+test('position search: every deal brings back that position, paid for the way I asked', () => {
+  const base = {
+    mine: ['wr1', 'wr15a', 'mid_b', 'bench1', 'pick:2027-1', 'pick:2027-2', 'pick:2028-1'].map(asset),
+    theirs: ['top5', 'wr10', 'rb15', 'mid_a', 'bench2', 'bench4', 'pick:2028-2'].map(asset),
+    myWindow: 'Contender', theirWindow: 'Rebuilder', requireMutual: false, maxEdge: 0.249, limit: 50,
+  };
+  const at = (r, pos) => r.get.some((a) => a.type === 'player' && TE.assetValue(a, ctx).pos === pos);
+
+  const rbForPicks = TE.findTrades({ ...base, getPos: 'RB', give: { players: false, picks: true } }, ctx);
+  assert.ok(rbForPicks.length > 0);
+  for (const r of rbForPicks) { assert.ok(at(r, 'RB')); assert.ok(r.give.every((a) => a.type === 'pick')); }
+  // Fairest first, before the per-player cap trims the list
+  const rank = (r) => ctx.bands.findIndex((b) => b.key === r.band.key);
+  for (let i = 1; i < rbForPicks.length; i++) assert.ok(rank(rbForPicks[i - 1]) <= rank(rbForPicks[i]));
+
+  const teForPlayers = TE.findTrades({ ...base, getPos: 'TE', give: { players: true, picks: false } }, ctx);
+  assert.ok(teForPlayers.length > 0);
+  for (const r of teForPlayers) { assert.ok(at(r, 'TE')); assert.ok(r.get.every((a) => TE.assetValue(a, ctx).value <= 2000), 'the TE is the main piece'); assert.ok(r.give.every((a) => a.type === 'player')); }
+
+  // The add-on filter covers the other piece only
+  const picksBack = TE.findTrades({ ...base, getPos: 'RB', get: { players: false, picks: true } }, ctx);
+  assert.ok(picksBack.length > 0);
+  for (const r of picksBack) { assert.ok(at(r, 'RB')); assert.equal(r.get.filter((a) => a.type === 'player').length, 1); }
+
+  // One deal per player found
+  const one = TE.findTrades({ ...base, getPos: 'RB', shapes: ['1-1', '2-1'], perTarget: 1 }, ctx);
+  assert.equal(new Set(one.map((r) => r.get[0].id)).size, one.length);
+
+  // With must-includes: a named non-RB needs an RB beside him, a named RB already counts
+  const has = (list, id) => list.some((a) => a.id === id);
+  const both = TE.findTrades({ ...base, getPos: 'RB', mustGet: [asset('wr10')], mustGive: [asset('wr1')] }, ctx);
+  assert.ok(both.length > 0);
+  for (const r of both) { assert.ok(at(r, 'RB') && has(r.get, 'wr10') && has(r.give, 'wr1')); }
+  assert.deepEqual(TE.findTrades({ ...base, getPos: 'RB', mustGet: [asset('rb15')] }, ctx), TE.findTrades({ ...base, mustGet: [asset('rb15')] }, ctx));
+
+  assert.deepEqual(TE.findTrades({ ...base, getPos: 'QB' }, ctx), [], 'they have no QB');
+});

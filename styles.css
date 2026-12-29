@@ -4275,6 +4275,25 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 .tv-must-row .lbl { flex: 0 0 64px; padding-top: 9px; font-size: 10px; font-weight: 800; color: var(--text-mute); text-transform: uppercase; letter-spacing: 0.05em; }
 .tv-must-picks { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tv-must-picks > :not(.tv-must-chip) { flex: 1 1 150px; min-width: 0; }
+.tv-pos-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tv-pos-btn {
+  --pos: var(--tab-accent);
+  min-height: 44px;
+  font: 800 14px var(--font);
+  color: color-mix(in srgb, var(--pos) 55%, var(--text));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pos) 16%, transparent), color-mix(in srgb, var(--pos) 5%, transparent));
+  border: 1px solid color-mix(in srgb, var(--pos) 45%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tv-pos-btn[data-pos="QB"] { --pos: #ff1976; }
+.tv-pos-btn[data-pos="RB"] { --pos: #4cffaf; }
+.tv-pos-btn[data-pos="WR"] { --pos: #4c7dff; }
+.tv-pos-btn[data-pos="TE"] { --pos: #ffa500; }
+.tv-pos-btn.on { color: #fff; background: color-mix(in srgb, var(--pos) 60%, #000); border-color: var(--pos); box-shadow: 0 0 14px color-mix(in srgb, var(--pos) 50%, transparent); }
+.tv-pay-row { align-items: center; }
+.tv-pay-row .lbl { padding-top: 0; }
+.tv-pay-picks { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
 .tv-must-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-finder-controls select { min-width: 0; }
 #finder-results { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
