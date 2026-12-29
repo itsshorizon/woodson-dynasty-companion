@@ -1,7 +1,8 @@
 {
-  "version": "1.53.2",
-  "title": "🛡️ Shield Up Top",
+  "version": "1.54.0",
+  "title": "🔒 Off Limits",
   "notes": [
-    "🛡️ The Woodson shield replaces the W badge at the top of the app, so it matches the new app icon."
+    "🔒 Trade Finder has an Off limits list. Add anyone on your team you won't trade, picks included, and no idea will send them away.",
+    "📌 Your list is saved on your phone and also covers Shop my players. Tap a name to take it off."
   ]
 }

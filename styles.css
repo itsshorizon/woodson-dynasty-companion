@@ -4284,6 +4284,8 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 .tv-pay-row .lbl { padding-top: 0; }
 .tv-pay-picks { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
 .tv-must-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-must-chip.tv-keep-chip { color: var(--text); border-color: var(--red); background: color-mix(in srgb, var(--red) 16%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--red) 25%, transparent); }
+.tv-shop-kept { grid-column: 1 / -1; margin: 2px 0 0; }
 .tv-finder-controls select { min-width: 0; }
 #finder-results { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .tv-finder-item {

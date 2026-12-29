@@ -420,6 +420,8 @@
    *              Up to 2 per side (the biggest deal is 2 for 2). Must-includes
    *              skip the type filters and the "worth more than a waiver
    *              pickup" cut: the user asked for them by name.
+   *   keep?:     [my assets no deal may include]. They still count as mine when
+   *              working out which of my assets is the best one.
    *   getPos?:   'QB' | 'RB' | 'WR' | 'TE'  every deal must bring back a player
    *              at this position (a mustGet at the position already counts).
    *              He is the main piece: no add-on is worth more than he is.
@@ -454,13 +456,15 @@
       .sort((x, y) => y.v.value - x.v.value);
     const mineAll = rank(opts.mine);
     const myBest = mineAll.length ? mineAll[0].v.value : 0;
-    const mine = mineAll.filter(typeOk(giveTypes)).slice(0, 14);
     const theirsAll = rank(opts.theirs);
     const theirs = theirsAll.filter(typeOk(getTypes)).slice(0, 14);
     const keyOf = (x) => assetValue(x, ctx).key;
+    const keepKeys = new Set((opts.keep || []).map(keyOf));
+    const mine = mineAll.filter((x) => !keepKeys.has(x.v.key)).filter(typeOk(giveTypes)).slice(0, 14);
     const uniq = (list) => list.filter((x, i) => list.findIndex((y) => keyOf(y) === keyOf(x)) === i);
     const mustGet = uniq((opts.mustGet || []).concat(opts.target ? [opts.target] : []));
     const mustGive = uniq(opts.mustGive || []);
+    if (mustGive.some((x) => keepKeys.has(keyOf(x)))) return [];
     const mustGiveKeys = new Set(mustGive.map(keyOf));
 
     // Every set of `size` assets that holds all of `must`, filled from `pool`.

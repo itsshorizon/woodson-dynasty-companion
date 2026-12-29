@@ -1241,7 +1241,10 @@ function tcRenderShopPane() {
   const my = myTeam();
   const host = $('#shop-assets');
   if (!host || !my) return;
-  const mine = tcTeamAssets(my)
+  const all = tcTeamAssets(my);
+  const keep = tcKeepKeys();
+  TC.shop = new Set(tcDropOffLimits([...TC.shop], all));
+  const mine = all.filter((a) => !keep.includes(tcAssetKey(a)))
     .map((a) => ({ a, v: TradeEngine.assetValue(a, TC.ctx) }))
     .sort((x, y) => (x.a.type === y.a.type ? y.v.value - x.v.value : x.a.type === 'player' ? -1 : 1));
   // Drop selections that are no longer on the roster.
@@ -1254,7 +1257,8 @@ function tcRenderShopPane() {
       ${tcAssetChipHTML(a)}
       <span class="tv-shop-check">${TC.shop.has(v.key) ? '✓' : '+'}</span>
     </button>`).join('') +
-    (mine.length > 10 ? `<button type="button" class="tv-link tv-shop-more" data-shop-more>${expanded ? 'Show fewer' : `Show all ${mine.length} (players + picks)`}</button>` : '');
+    (mine.length > 10 ? `<button type="button" class="tv-link tv-shop-more" data-shop-more>${expanded ? 'Show fewer' : `Show all ${mine.length} (players + picks)`}</button>` : '') +
+    (mine.length < all.length ? `<p class="tv-note tv-shop-kept">🔒 ${all.length - mine.length} off limits, not shown. Change it in Find a deal.</p>` : '');
   host.onclick = (e) => {
     if (e.target.closest('[data-shop-more]')) {
       host.dataset.expanded = expanded ? '0' : '1';
@@ -1355,6 +1359,50 @@ const TC_PAY = {
   either: { label: 'Either', givePlayers: true, givePicks: true },
 };
 
+/* Off limits: players and picks of mine no idea may send away. Saved on this
+ * phone per team, so it sticks until taken off. Covers Find a deal and Shop. */
+const TC_KEEP_KEY = 'tradeOffLimits';
+
+function tcKeepAll() {
+  try { return JSON.parse(localStorage.getItem(TC_KEEP_KEY) || 'null') || {}; } catch (e) { return TC.keepMemory || {}; }
+}
+
+function tcKeepKeys() {
+  return tcKeepAll()[state.myTeamId] || [];
+}
+
+function tcSetKeep(keys) {
+  const all = { ...tcKeepAll(), [state.myTeamId]: keys };
+  TC.keepMemory = all;
+  try { localStorage.setItem(TC_KEEP_KEY, JSON.stringify(all)); } catch (e) { /* storage blocked */ }
+}
+
+// Named elsewhere (an Edge or Research link) but off limits: off limits wins, and say so.
+function tcDropOffLimits(keys, assets) {
+  const keep = tcKeepKeys();
+  const hit = assets.find((a) => keep.includes(tcAssetKey(a)) && keys.includes(tcAssetKey(a)));
+  if (hit) toast(`${tcMustName(hit)} is off limits. Take them off that list in Find a deal first`, 'error');
+  return keys.filter((k) => !keep.includes(k));
+}
+
+function tcKeepHTML(mine) {
+  const keep = tcKeepKeys();
+  const kept = mine.filter((x) => keep.includes(tcAssetKey(x.a)));
+  const open = mine.filter((x) => !keep.includes(tcAssetKey(x.a)));
+  const chips = kept.map((x) => {
+    const name = escapeHtml(tcMustName(x.a));
+    return `<button type="button" class="tv-filter tv-must-chip tv-keep-chip" data-keep-remove="${escapeHtml(tcAssetKey(x.a))}" aria-label="${name} is off limits. Remove"><span aria-hidden="true">🔒</span> ${name} <span aria-hidden="true">✕</span></button>`;
+  }).join('');
+  return `
+    <div class="tv-must-h">Off limits <span class="tv-dim">never offered in a deal</span></div>
+    <div class="tv-must-picks">${chips}
+      <select class="tv-must-add" data-keep-add aria-label="Add a player or pick you won't trade">
+        <option value="">+ Won't trade</option>
+        ${open.map((x) => tcMustOptionHTML(x.a)).join('')}
+      </select>
+    </div>`;
+}
+
 function tcPayMode(f) {
   return f.givePlayers && f.givePicks ? 'either' : f.givePicks ? 'picks' : 'players';
 }
@@ -1408,7 +1456,8 @@ function tcRenderFinderMust() {
   // Drop anything that has left the roster since it was named.
   const keysOf = (list) => new Set(list.map((x) => tcAssetKey(x.a)));
   const mineKeys = keysOf(mine), theirKeys = keysOf(theirs);
-  TC.must.give = TC.must.give.filter((k) => mineKeys.has(k));
+  const keep = tcKeepKeys();
+  TC.must.give = tcDropOffLimits(TC.must.give.filter((k) => mineKeys.has(k)), mine.map((x) => x.a));
   TC.must.get = partner ? TC.must.get.filter((k) => theirKeys.has(k)) : [];
 
   const row = (side, label, assets, placeholder, subOf) => {
@@ -1428,9 +1477,20 @@ function tcRenderFinderMust() {
   $('#finder-run').textContent = TC.findPos ? `🔍 Find ${tcAPos(TC.findPos)}` : '🔍 Find Fair Trades';
   host.innerHTML = `${tcFindPosHTML()}
     <div class="tv-must-h">Must include <span class="tv-dim">optional</span></div>
-    ${row('give', 'From you', mine, '+ One of yours')}
-    ${row('get', 'From them', theirs, partner ? '+ One of theirs' : '+ A player you want', partner ? null : (x) => x.team.name.trim())}`;
+    ${row('give', 'From you', mine.filter((x) => !keep.includes(tcAssetKey(x.a))), '+ One of yours')}
+    ${row('get', 'From them', theirs, partner ? '+ One of theirs' : '+ A player you want', partner ? null : (x) => x.team.name.trim())}
+    ${tcKeepHTML(mine)}`;
   host.onchange = (e) => {
+    const keepSel = e.target.closest('[data-keep-add]');
+    if (keepSel && keepSel.value) {
+      TC.must.give = TC.must.give.filter((k) => k !== keepSel.value);
+      tcSetKeep(tcKeepKeys().concat(keepSel.value));
+      TC.shop.delete(keepSel.value);
+      $('#finder-results').innerHTML = ''; // the ideas on screen may include them
+      tcRenderFinderMust();
+      tcRenderShopPane();
+      return;
+    }
     const sel = e.target.closest('[data-must-add]');
     if (!sel || !sel.value) return;
     const side = sel.dataset.mustAdd;
@@ -1443,6 +1503,13 @@ function tcRenderFinderMust() {
   };
   host.onclick = (e) => {
     if (tcFindPosClick(e)) return;
+    const unkeep = e.target.closest('[data-keep-remove]');
+    if (unkeep) {
+      tcSetKeep(tcKeepKeys().filter((k) => k !== unkeep.dataset.keepRemove));
+      tcRenderFinderMust();
+      tcRenderShopPane();
+      return;
+    }
     const btn = e.target.closest('[data-must-remove]');
     if (!btn) return;
     TC.must[btn.dataset.mustSide] = TC.must[btn.dataset.mustSide].filter((k) => k !== btn.dataset.mustRemove);
@@ -1633,6 +1700,8 @@ function tcRunFinder() {
   const myWindow = tcWindowFor(my.id).label;
   const mine = tcTeamAssets(my);
   const f = tcFinderFilters();
+  const keepKeys = tcKeepKeys();
+  const keep = mine.filter((a) => keepKeys.includes(tcAssetKey(a)));
   const mustGive = mine.filter((a) => TC.must.give.includes(tcAssetKey(a)));
   const mustGetKeys = partnerId ? TC.must.get : [];
   const pinned = mustGive.length + mustGetKeys.length > 0;
@@ -1658,7 +1727,7 @@ function tcRunFinder() {
       const theirs = tcTeamAssets(partner);
       const mustGet = theirs.filter((a) => mustGetKeys.includes(tcAssetKey(a)));
       const found = TradeEngine.findTrades({
-        mine, theirs, mustGive, mustGet, getPos, perTarget: partnerId ? 3 : 1,
+        mine, theirs, keep, mustGive, mustGet, getPos, perTarget: partnerId ? 3 : 1,
         myWindow, theirWindow: tcWindowFor(partner.id).label,
         give: { players: f.givePlayers, picks: f.givePicks },
         get: { players: f.getPlayers, picks: f.getPicks },
@@ -1694,7 +1763,7 @@ function tcRunFinder() {
           ? `No ${getPos} deal short of a fleece${f.givePlayers ? '' : ' for picks alone'}. Try ${f.givePlayers && f.givePicks ? 'more deal sizes or another team' : 'paying with Either, or more deal sizes'}.`
           : pinned
           ? 'No deal short of a fleece includes everything you named. Try a bigger deal size, allow picks, or drop a must-include.'
-          : 'No deals short of a fleece with these filters. Try loosening them.');
+          : `No deals short of a fleece with these filters. Try loosening them${keep.length ? ', or take someone off your off-limits list' : ''}.`);
       return;
     }
     out.innerHTML = results.map((r, i) => tcFinderItemHTML(r, i, my, myWindow)).join('') + `<p class="tv-note">Fleeces are never suggested. Fairest deals come first, then the ones that fit both teams best. Contenders are judged mostly on this season, Rebuilders on long-term value and age.</p>`;
