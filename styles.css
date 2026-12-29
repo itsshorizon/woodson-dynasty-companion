@@ -263,23 +263,12 @@ body {
 
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
+/* The Woodson shield (assets/shield.svg): a clean redraw of the app icon art. */
 .logo-dot {
-  width: 30px; height: 30px;
-  background: var(--green);
-  border: 2px solid var(--blue);
-  border-radius: 7px;
-  position: relative;
-  box-shadow: 0 0 16px var(--green-glow), 2px 2px 0 var(--blue);
-  display: flex; align-items: center; justify-content: center;
+  width: 27px; height: 37px;
+  background: url("assets/shield.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 7px var(--green-glow));
   flex-shrink: 0;
-}
-.logo-dot::after {
-  content: "W";
-  font-family: var(--font);
-  font-size: 16px;
-  font-weight: 900;
-  color: var(--blue);
-  line-height: 1;
 }
 
 .app-header h1 {
