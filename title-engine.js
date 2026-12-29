@@ -12,6 +12,7 @@
   const decided = (m) => m.winner === 'HOME' || m.winner === 'AWAY';
   const winnerOf = (m) => (m.winner === 'HOME' ? m.home.teamId : m.winner === 'AWAY' ? m.away.teamId : null);
   const loserOf = (m) => (m.winner === 'HOME' ? m.away.teamId : m.winner === 'AWAY' ? m.home.teamId : null);
+  const lost = (m, id) => loserOf(m) === id;
   const real = (m) => m.home?.teamId != null && m.away?.teamId != null;
   const isTitleGame = (m, lastWeek) => m.matchupPeriodId === lastWeek && m.playoffTierType === 'WINNERS_BRACKET' && real(m);
 
@@ -123,5 +124,5 @@
     return `${n}${t > 10 && t < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
   };
 
-  return { leagueWeek, isTitleGame, race, road, meetings, champions, mvp, titleOdds, pctLabels, applyRace, ordinal };
+  return { lost, leagueWeek, isTitleGame, race, road, meetings, champions, mvp, titleOdds, pctLabels, applyRace, ordinal };
 });

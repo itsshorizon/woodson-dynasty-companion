@@ -129,6 +129,12 @@ service cloud.firestore {
         && request.resource.data.x is string && request.resource.data.x.size() <= 300;
     }
 
+    // Title vote totals (functions/votes.js). Only the server writes them; the
+    // votes themselves stay unreadable, under the rule above.
+    match /polls/{poll} {
+      allow get: if authed() && poll.matches('title-[0-9]{4}');
+    }
+
     // push_state/* and usage_reports/* are server-only (Admin SDK skips rules), so no match here.
   }
 }

@@ -134,6 +134,7 @@ function tgSemisHTML(r) {
   return `<div class="tg-top"><span class="tg-kick">🏆 Road to the title</span><span class="tg-when">Semifinals</span></div>
     <div class="tg-semis">${r.semis.map(row).join('')}</div>
     ${tgOddsHTML(r)}
+    ${tvHTML(r, null, r.semis.flatMap((g) => sidesOf(g).map((s) => g[s].teamId)).filter((id) => !r.semis.some((g) => TitleEngine.lost(g, id))))}
     <p class="tg-story">Winners play for the championship in Week ${r.week}.</p>`;
 }
 const winnerSide = (m) => (m.winner === 'HOME' ? 'home' : 'away');
@@ -180,6 +181,7 @@ function tgGameHTML(r, schedule) {
     <div class="tg-vs">${team(order[0])}<span class="tg-v" aria-hidden="true">VS</span>${team(order[1])}</div>
     ${tgOddsHTML(r, order)}
     ${tgAllDone(m) ? '<span class="tg-odds">Every starter is done. Waiting on ESPN to make it official.</span>' : ''}
+    ${tvHTML(r, m, order)}
     <p class="tg-story">${tgStory(r, schedule)}</p>
     ${tgActions(m, key)}`;
 }
@@ -208,6 +210,7 @@ function tgChampHTML(r, schedule) {
       <span class="tg-owner">${mine ? 'That is you. Enjoy it.' : escapeHtml(t.owner || '')}</span>
       <span class="tg-score"><b>${(w.totalPoints || 0).toFixed(1)}</b> to ${(l.totalPoints || 0).toFixed(1)} over ${tgName(r.runnerUp)}</span>
       ${state.historyLoaded ? `<span class="tg-titles">${past.length ? `${TitleEngine.ordinal(past.length + 1)} title. Also won in ${past.join(' and ')}.` : 'First title.'}</span>` : ''}
+      ${tvFinalHTML(r)}
     </div>
     ${best ? `<button type="button" class="tg-mvp" data-profile="${best.id}">${tgHead(best)}<span><small>Title game MVP</small><b>${escapeHtml(best.name)}</b></span><span class="tg-mvp-pts">${best.pts.toFixed(1)}</span></button>` : ''}
     <div class="tg-cols">
@@ -264,7 +267,7 @@ function renderTitleCard() {
   if (html !== TG.html) { // redrawing the same thing would restart the animations
     TG.html = html;
     const act = el.contains(document.activeElement) ? document.activeElement : null;
-    const sel = act && (act.dataset.tg ? `[data-tg="${act.dataset.tg}"]` : ['[data-party]', '.tg-mvp', '.rx-add'].find((s) => act.matches(s)));
+    const sel = act && (act.dataset.tg ? `[data-tg="${act.dataset.tg}"]` : act.dataset.vote ? `[data-vote="${act.dataset.vote}"]` : ['[data-party]', '.tg-mvp', '.rx-add'].find((s) => act.matches(s)));
     const at = act ? $$('button', el).indexOf(act) : -1;
     el.innerHTML = html;
     if (act) (sel ? $(sel, el) : $$('button', el)[at])?.focus({ preventScroll: true });
@@ -272,6 +275,11 @@ function renderTitleCard() {
   }
   wireScoreboard(el);
   const scoreboardClick = el.onclick;
-  el.onclick = (e) => { if (e.target.closest('[data-party]')) tgConfetti(); else scoreboardClick(e); };
+  el.onclick = (e) => {
+    const vote = e.target.closest('[data-vote]');
+    if (vote) tvPick(vote);
+    else if (e.target.closest('[data-party]')) tgConfetti();
+    else scoreboardClick(e);
+  };
   if (r.phase === 'final') tgFirstLook();
 }
