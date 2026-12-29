@@ -8,7 +8,6 @@
  * =========================================================== */
 
 [data-density="simple"] {
-  --nav-h: 76px;
   --shadow: none;
 }
 /* Brighter secondary text for contrast */
@@ -29,19 +28,8 @@
 [data-density="simple"] .header-meta { display: none; }
 [data-density="simple"] .theme-toggle { width: 40px; height: 40px; }
 
-/* ---------- Bottom nav: bigger ---------- */
-[data-density="simple"] .nav-btn { gap: 6px; }
-[data-density="simple"] .nav-btn svg { width: 26px; height: 26px; }
-[data-density="simple"] .nav-btn span { font-size: 13px; letter-spacing: 0.02em; }
-
 /* ---------- Standings ---------- */
-[data-density="simple"] .st-luck,
-[data-density="simple"] .power-rank,
-[data-density="simple"] .storyline-badges,
-[data-density="simple"] #press-room-trigger { display: none !important; }
-[data-density="simple"] .standings-row .team-name { font-size: 17px; }
-[data-density="simple"] .standings-row .team-owner { font-size: 14px; }
-[data-density="simple"] .standings-row .record { font-size: 20px; }
+[data-density="simple"] .st-luck, [data-density="simple"] #press-room-trigger { display: none !important; }
 [data-density="simple"] .split-h { font-size: 15px; }
 
 .simple-switch { display: none; }
@@ -61,9 +49,7 @@
 }
 
 /* ---------- Rosters ---------- */
-[data-density="simple"] .tv-row-val-line,
-[data-density="simple"] .tv-val,
-[data-density="simple"] .tv-team-total { display: none !important; }
+[data-density="simple"] .tv-val, [data-density="simple"] .tv-team-total { display: none !important; }
 [data-density="simple"] .player-row .player-name,
 [data-density="simple"] .player-row .name { font-size: 17px; }
 [data-density="simple"] .player-action { padding: 10px 14px; font-size: 13px; min-height: 44px; }
@@ -80,15 +66,6 @@
 [data-density="simple"] .tb-title { font-size: 16px; letter-spacing: 0.04em; }
 [data-density="simple"] .tb-count { font-size: 14px; }
 [data-density="simple"] .tb-chev { font-size: 16px; }
-[data-density="simple"] .tb-row { grid-template-columns: 40px minmax(0, 1fr); padding: 12px 4px; }
-[data-density="simple"] .tb-row .player-photo-wrap,
-[data-density="simple"] .tb-row .player-photo,
-[data-density="simple"] .tb-row .player-photo-fallback { width: 40px; height: 40px; }
-[data-density="simple"] .tb-name { font-size: 17px; white-space: normal; }
-[data-density="simple"] .tb-sub { font-size: 14px; }
-[data-density="simple"] .tb-actions { grid-column: 1 / -1; justify-content: flex-end; }
-[data-density="simple"] .tb-actions .player-action { min-height: 44px; font-size: 14px; padding: 10px 16px; }
-[data-density="simple"] .tb-star { min-width: 48px; font-size: 20px; }
 
 /* ---------- Trades: offers + step-by-step flow (simple.js) ---------- */
 #simple-trades:empty { display: none; }
@@ -242,7 +219,7 @@
 .sm-foot { margin-top: 18px; }
 .sm-foot-sticky {
   position: sticky;
-  bottom: calc(var(--nav-h) + var(--safe-b) + 8px);
+  bottom: calc(var(--safe-b) + 8px);
   z-index: 5;
   margin: 18px -8px -8px;
   padding: 10px 10px 2px;
@@ -338,7 +315,6 @@
 
 /* ---------- Section bar + Home (1.48) ---------- */
 [data-density="simple"] .home-brief { display: none; }
-[data-density="simple"] .sec-btn { min-height: 48px; padding: 0 18px; font-size: 16px; }
 [data-density="simple"] .hs-name { font-size: 18px; }
 [data-density="simple"] .hs-pts { font-size: 28px; }
 [data-density="simple"] .hs-top, [data-density="simple"] .hs-proj, [data-density="simple"] .hs-key { font-size: 16px; }

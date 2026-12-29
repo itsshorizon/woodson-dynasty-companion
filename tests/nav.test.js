@@ -12,7 +12,7 @@ const html = read('index.html');
 const { SECTIONS, TAB_TITLES, VIEW_ORDER } = vm.runInNewContext(
   `${app.slice(app.indexOf('const TAB_TITLES'), app.indexOf('const LIVE_VIEWS'))};({ SECTIONS, TAB_TITLES, VIEW_ORDER })`);
 
-test('the bottom bar and the tab list agree', () => {
+test('the tab bar and the tab list agree, in the same order', () => {
   assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]), Object.keys(TAB_TITLES));
 });
 

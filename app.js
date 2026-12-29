@@ -766,29 +766,27 @@ function renderStandings() {
   computePowerRanks();
   // Teams are sorted by ESPN's playoffSeed, so the first N rows are in today.
   const playoffCount = state.playoffTeamCount || 6;
-  el.innerHTML = state.teams.map((t, i) => {
-    const standingsRank = i + 1;
+  const rows = state.teams.map((t, i) => {
     const pr = powerRankFor(t.id);
-    const powerDelta = pr ? standingsRank - pr.rank : 0;
-    const cls = powerDelta > 0 ? 'up' : powerDelta < 0 ? 'down' : '';
-    const arrow = powerDelta > 0 ? '▲' : powerDelta < 0 ? '▼' : '•';
-    const badges = storylineBadgesFor(t);
+    const move = pr ? i + 1 - pr.rank : 0;
+    const extra = [
+      pr ? `Power #${pr.rank}${move ? ` <span class="${move > 0 ? 'tv-up' : 'tv-down'}">${move > 0 ? '▲' : '▼'}${Math.abs(move)}</span>` : ''}` : '',
+      ...storylineBadgesFor(t).map((b) => escapeHtml(b.label)),
+    ].filter(Boolean).join(' · ');
     return `
-      <div class="standings-row ${i < playoffCount ? 'top-tier' : ''} ${t.id === state.myTeamId ? 'mine' : ''}">
-        <div class="rank ${i < playoffCount ? 'top' : ''}">${standingsRank}</div>
-        <div>
-          <div class="team-name">${teamLogoHTML(t, 22)}${escapeHtml(t.name)}</div>
-          <div class="team-owner">${escapeHtml(t.owner)}</div>
-          ${pr ? `<span class="power-rank ${cls}">${arrow} Power #${pr.rank}</span>` : ''}
-          ${renderBadgesHTML(badges)}
-        </div>
-        <div class="standings-stats">
-          <div class="record">${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}</div>
-          <div class="points">${t.pf.toFixed(1)} <span class="stat-lbl">PF</span></div>
-        </div>
+      <div class="prow ${t.id === state.myTeamId ? 'mine' : ''}">
+        <span class="prow-rank ${i < playoffCount ? 'in' : ''}">${i + 1}</span>
+        ${teamLogoHTML(t, 40)}
+        <span class="prow-text">
+          <b class="prow-name">${escapeHtml(t.name)}</b>
+          <small>${escapeHtml(t.owner)}</small>
+          ${extra ? `<small class="prow-line st-extra">${extra}</small>` : ''}
+        </span>
+        <span class="prow-nums"><b class="prow-proj">${recordOf(t)}</b><span class="prow-pf">${t.pf.toFixed(1)}</span></span>
       </div>
-    `;
-  }).join('');
+      ${i === playoffCount - 1 && i < state.teams.length - 1 ? '<div class="prow-cut">Playoff line</div>' : ''}`;
+  });
+  el.innerHTML = `<div class="prows"><div class="prow-head"><span>Team</span><i>Record / <u>points</u></i></div>${rows.join('')}</div>`;
 }
 
 /* ----------------------- Matchup box scores -----------------------
@@ -856,7 +854,7 @@ function parseBoxscoreEntries(entries, week) {
       pos: POSITION_MAP[p.defaultPositionId] || '—',
       slot: SLOT_MAP[e.lineupSlotId] || 'BE',
       proTeamId: p.proTeamId,
-      injuryStatus: p.injuryStatus || 'ACTIVE',
+      injuryStatus: p.injuryStatus, // the box score feed leaves this out
       pts: e.playerPoolEntry?.appliedStatTotal ?? null,
       projPre: weekProjection(p.stats, week),
       breakdown: pointsBreakdown(weekStatRow(p.stats, week)),
@@ -931,6 +929,7 @@ async function loadNflGames(week = state.currentWeek || 1) {
           date: ev.date,
           home: t.homeAway === 'home',
           opp: o.team?.abbreviation || '',
+          oppId: Number(o.team?.id) || 0, // same numbering as proTeamId
           score: Number(t.score) || 0,
           oppScore: Number(o.score) || 0,
           hasBall,
@@ -946,6 +945,45 @@ async function loadNflGames(week = state.currentWeek || 1) {
     console.warn('NFL scoreboard load failed:', err);
     return false;
   }
+}
+
+/* Opponent strength against a position, as ESPN's own lineup page shows it:
+ * 1 = gives up the fewest points to that position, 32 = the most. The feed is
+ * season to date whatever week is asked for, so it only describes this week. */
+const RANK_POS_ID = { QB: 1, RB: 2, WR: 3, TE: 4 };
+async function loadOppRanks() {
+  try {
+    const raw = await fetchLeague(['mPositionalRatings'], { scoringPeriodId: state.currentWeek || 1 });
+    state.oppRanks = raw.positionAgainstOpponent?.positionalRatings || null;
+    return !!state.oppRanks;
+  } catch (err) {
+    console.warn('Opponent ranks load failed:', err);
+    return false;
+  }
+}
+const rankTone = (n) => (n <= 10 ? 'hard' : n >= 23 ? 'easy' : 'mid');
+function oppRankFor(p, g, week = state.currentWeek) {
+  if (!g || week !== state.currentWeek) return null;
+  return state.oppRanks?.[RANK_POS_ID[p.pos]]?.ratingsByOpponent?.[g.oppId]?.rank || null;
+}
+const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+// "@MIA (24th)": green for an easy opponent, red for a tough one.
+function oppHTML(p, g, week = state.currentWeek) {
+  if (!g) return nflLoaded(week) ? '<span class="opp">Bye</span>' : '';
+  const n = oppRankFor(p, g, week);
+  const vs = `${g.home ? 'vs ' : '@'}${escapeHtml(g.opp)}`;
+  return n ? `<span class="opp ${rankTone(n)}" title="${escapeHtml(g.opp)} is the ${ordinal(n)} toughest of 32 against ${p.pos}s">${vs} (${ordinal(n)})</span>` : `<span class="opp">${vs}</span>`;
+}
+
+// "Sun 1:00p", "7-7 15:00 2nd", "24-20 Final"
+function gameWhen(g) {
+  if (!g) return '';
+  if (g.state === 'pre') {
+    const d = new Date(g.date);
+    return `${d.toLocaleDateString([], { weekday: 'short' })} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M/i, (_, x) => x.toLowerCase())}`;
+  }
+  return `${g.score}\u2011${g.oppScore} ${g.state === 'post' ? 'Final' : g.detail.replace(' - ', ' ').replace(/ /g, '\u00a0')}`; // the clock wraps as one piece
 }
 
 const nflGamesFor = (week = state.currentWeek) => (week === state.currentWeek ? state.nflGames : state.nflWeeks[week] || {});
@@ -1586,7 +1624,9 @@ function boxPlayerCell(p, side, week) {
     g?.hasBall ? 'on-field' : '',
     g?.redZone ? 'red-zone' : '',
   ].join(' ');
-  const line = gameLine(g, week);
+  const when = gameWhen(g);
+  // Today's injury status says nothing about a past week.
+  const photo = { ...p, injuryStatus: week === state.currentWeek ? findPlayerAnywhere(p.id)?.injuryStatus : null };
   const fieldTitle = g?.hasBall ? ` title="${escapeHtml(g.redZone ? 'In the red zone' : 'On the field')}${g.down ? ': ' + escapeHtml(g.down) : ''}"` : '';
   // Progress toward the pregame projection, once the player's game is on.
   const ratio = !notStarted && p.projPre > 0 && p.pts != null ? p.pts / p.projPre : null;
@@ -1594,8 +1634,8 @@ function boxPlayerCell(p, side, week) {
     : `<i class="box-prog ${ratio >= 1 ? 'over' : ''}" title="${Math.round(ratio * 100)}% of projection"><b style="width:${Math.min(100, Math.max(0, ratio * 100)).toFixed(0)}%"></b></i>`;
   return `
     <div class="box-player ${side} ${cls}"${fieldTitle}>${prog}
-      <span class="box-photo" data-profile="${p.id}">${playerPhotoHTML(p)}</span>
-      <span class="box-name"><button type="button" class="box-link" data-profile="${p.id}" title="${escapeHtml(p.name)}: player card">${escapeHtml(shortName(p.name))}</button><small>${g?.redZone ? '<b class="rz">RZ</b>' : ''}${p.pos}${line ? ' · ' + escapeHtml(line) : ''}</small></span>
+      <span class="box-photo" data-profile="${p.id}">${playerPhotoHTML(photo)}</span>
+      <span class="box-name"><button type="button" class="box-link" data-profile="${p.id}" title="${escapeHtml(p.name)}: player card">${escapeHtml(shortName(p.name))}</button><small>${oppHTML(p, g, week)}</small><small class="box-when">${g?.redZone ? '<b class="rz">RZ</b>' : ''}<b>${p.pos}</b> ${escapeHtml(when)}</small></span>
       <button type="button" class="box-pts ${bumpCls(`p${p.id}`)}" data-breakdown="${p.id}" data-week="${week}" aria-label="How ${escapeHtml(p.name)} scored">${pts}${proj != null ? `<small>${proj.toFixed(1)}</small>` : ''}</button>
     </div>`;
 }
@@ -2089,20 +2129,29 @@ function renderPointsBreakdown() {
 
 /* ----------------------- Rosters ----------------------- */
 
+// My team first, then the league in standings order.
 function renderRosterPills() {
   const pills = $('#roster-team-pills');
-  pills.innerHTML = state.teams.map((t) => `
-    <button class="team-pill ${t.id === state.selectedRosterTeamId ? 'active' : ''}" data-team-id="${t.id}">
-      ${teamLogoHTML(t, 20)}${escapeHtml(t.name)}
+  const mineFirst = [...state.teams].sort((a, b) => (b.id === state.myTeamId) - (a.id === state.myTeamId));
+  pills.innerHTML = mineFirst.map((t) => `
+    <button type="button" class="tm ${t.id === state.selectedRosterTeamId ? 'on' : ''}" data-team-id="${t.id}" aria-pressed="${t.id === state.selectedRosterTeamId}">
+      ${teamLogoHTML(t, 40)}<span>${escapeHtml(t.name)}</span>
     </button>
   `).join('');
   pills.onclick = (e) => {
-    const btn = e.target.closest('.team-pill');
+    const btn = e.target.closest('.tm');
     if (!btn) return;
     state.selectedRosterTeamId = parseInt(btn.dataset.teamId, 10);
     renderRosterPills();
     renderRoster();
   };
+}
+
+// ESPN's status codes as the small badge on a player's photo.
+const INJURY_BADGES = { QUESTIONABLE: ['Q', 'q'], DAY_TO_DAY: ['DTD', 'q'], DOUBTFUL: ['D', 'd'], OUT: ['O', 'o'], SUSPENSION: ['SUS', 'o'], INJURY_RESERVE: ['IR', 'ir'] };
+function injuryBadgeHTML(code) {
+  const b = INJURY_BADGES[code];
+  return b ? `<i class="inj inj-${b[1]}" title="${injuryLabel(code)}">${b[0]}</i>` : '';
 }
 
 function playerPhotoHTML(player) {
@@ -2117,6 +2166,7 @@ function playerPhotoHTML(player) {
            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
       <div class="player-photo-fallback" style="display:none; position:absolute; top:0; left:0;">${escapeHtml(player.pos)}</div>
       <span class="pos-tag pos-${player.pos}">${player.pos}</span>
+      ${injuryBadgeHTML(player.injuryStatus)}
     </div>
   `;
 }
@@ -2155,29 +2205,7 @@ function teamOptionAttrs(team, sub = team.owner) {
   return `data-icon="${escapeHtml(teamLogoSources(team).join('|'))}" data-abbr="${escapeHtml((team.abbrev || team.name).slice(0, 4))}" data-sub="${escapeHtml(sub || '')}"`;
 }
 
-// Render one player row. context controls which action buttons appear:
-//   'mine'  → "Block" / "Unblock" toggle
-//   'other' → "Trade For" + (conditional) "Interested"
-//   'none'  → no buttons
-// At-a-glance stats shared by roster rows and the trade block:
-// positional rank, season points (or projection), and PPG.
-function playerStatsLineHTML(player) {
-  const proj = projectedPoints(player);
-  const act = actualPoints(player);
-  const ppg = ppgFor(player);
-  const rank = positionalRankFor(player.id);
-  const pointsBase = act != null && act > 0
-    ? `<span class="stat-pts"><b>${act.toFixed(1)}</b> <span class="stat-lbl">PTS</span></span>`
-    : proj != null
-    ? `<span class="stat-pts"><b>${proj.toFixed(1)}</b> <span class="stat-lbl">PROJ</span></span>`
-    : '';
-  const ppgChunk = ppg != null ? ` · <b style="color:var(--text);">${ppg.toFixed(1)}</b> <span class="stat-lbl">PPG</span>` : '';
-  const rankChunk = rank ? `<span class="pos-rank">${escapeHtml(rank)}</span>` : '';
-  return (pointsBase || ppg != null) ? `${rankChunk}${pointsBase}${ppgChunk}` : rankChunk;
-}
-
-// Icon + label as separate spans so compact mode can show the icon alone.
-// Reads as "☆ Block" in classic mode, same as before.
+// Icon + label as separate spans: the icon alone, or both in Simple.
 function actionLabel(icon, label) {
   return `<span class="pa-ic">${icon}</span> <span class="pa-lbl">${label}</span>`;
 }
@@ -2186,56 +2214,72 @@ function actionLabel(icon, label) {
 const INJURY_LABELS = { INJURY_RESERVE: 'IR', QUESTIONABLE: 'Questionable', DOUBTFUL: 'Doubtful', OUT: 'Out', SUSPENSION: 'Suspended', DAY_TO_DAY: 'Day to day' };
 const injuryLabel = (code) => INJURY_LABELS[code] || String(code).replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
-function renderPlayerRow(player, ownerTeam, context = 'none') {
-  const valueChunk = typeof tcValueChipHTML === 'function' ? tcValueChipHTML(player.id) : '';
-  const points = playerStatsLineHTML(player);
+/* One player line, shared by rosters, waivers and the trade block:
+ *   slot | photo | name, opponent, season, extra line | projection over value | actions
+ * slot: text for the first column. line: HTML for a fourth line. actions: HTML.
+ * live: false for a player no longer in the league (nothing to open). */
+function playerLineHTML(p, { slot = p.pos, tag = '', line = '', actions = '', live = true, cls = '' } = {}) {
+  const g = live ? nflGameFor(p) : null;
+  const proj = live ? weekProjection(p.stats, state.currentWeek) : null;
+  const act = live ? actualPoints(p) : null;
+  const ppg = live ? ppgFor(p) : null;
+  const rank = live ? positionalRankFor(p.id) : null;
+  const value = live && typeof tcValueChipHTML === 'function' ? tcValueChipHTML(p.id) : '';
+  const opp = live && nflLoaded() ? `${oppHTML(p, g)} <span class="when">${escapeHtml(gameWhen(g))}</span>` : '';
+  const season = [act != null ? `${act.toFixed(1)} pts` : '', ppg != null ? `${ppg.toFixed(1)} avg` : ''].filter(Boolean).join(' · ');
+  return `
+    <div class="prow ${cls}" ${live ? `data-player-id="${p.id}"` : ''}>
+      <span class="prow-slot">${escapeHtml(slot)}${slot === p.pos ? '' : `<em>${escapeHtml(p.pos)}</em>`}</span>
+      ${playerPhotoHTML(p)}
+      <span class="prow-text">
+        <b class="prow-name">${escapeHtml(p.name)}${tag}</b>
+        ${opp ? `<small>${opp}</small>` : ''}
+        ${rank || season ? `<small>${rank ? `<b>${escapeHtml(rank)}</b> ` : ''}${season}</small>` : ''}
+        ${line ? `<small class="prow-line">${line}</small>` : ''}
+      </span>
+      <span class="prow-nums">${proj != null ? `<b class="prow-proj">${proj.toFixed(1)}</b>` : ''}${value}</span>
+      ${actions ? `<span class="prow-acts">${actions}</span>` : ''}
+    </div>`;
+}
 
+// context 'mine': block toggle. 'other': mark interest + trade for. 'waiver': claim info.
+function renderPlayerRow(player, ownerTeam, context = 'none') {
+  if (context === 'waiver') return playerLineHTML(player, { line: waiverLineHTML(player), cls: 'is-waiver' });
   const blockEntry = findBlockEntry(player.id);
   // Beta 1.9: strict prefix checks. An int_ row (private interest signal) must
   // NOT read as "on the block" — that was hiding the "☆ Block" button from owners
   // whenever another manager had already expressed interest.
-  const isPubliclyBlocked = blockEntry && blockEntry.entryId && blockEntry.entryId.startsWith('tb_');
-  const hasInterest = blockEntry && (safeParse(blockEntry.interestedTeamIds) || []).map(String).includes(String(state.myTeamId));
+  const onBlock = !!blockEntry?.entryId?.startsWith('tb_');
   let actions = '';
   if (context === 'mine') {
-    actions = `<button class="player-action ${isPubliclyBlocked ? 'on' : ''}" data-action="toggle-block" data-player-id="${player.id}" title="${isPubliclyBlocked ? 'On the block' : 'Put on the block'}">${isPubliclyBlocked ? actionLabel('★', 'On Block') : actionLabel('☆', 'Block')}</button>`;
-  } else if (context === 'waiver') {
-    actions = waiverChipsHTML(player);
+    const label = onBlock ? 'Take off the trade block' : 'Put on the trade block';
+    actions = `<button type="button" class="player-action prow-star ${onBlock ? 'on' : ''}" data-action="toggle-block" data-player-id="${player.id}" title="${label}" aria-label="${label}" aria-pressed="${onBlock}">${actionLabel(onBlock ? '★' : '☆', onBlock ? 'On block' : 'Block')}</button>`;
   } else if (context === 'other' && ownerTeam) {
     // "Interested" is always available — even if player isn't formally on the block.
     // Clicking it creates an int_ shadow row if none exists, so owner can see the signal.
+    const wants = !!blockEntry && (safeParse(blockEntry.interestedTeamIds) || []).map(String).includes(String(state.myTeamId));
+    const label = wants ? 'Remove interest' : 'Mark interest';
     actions = `
-      <button class="player-action" data-action="trade-for" data-player-id="${player.id}" data-owner-id="${ownerTeam.id}" title="Trade for">${actionLabel('↔', 'Trade For')}</button>
-      <button class="player-action ${hasInterest ? 'on' : ''}" data-action="mark-interest" data-player-id="${player.id}" data-owner-id="${ownerTeam.id}" title="${hasInterest ? 'Interested' : 'Mark interest'}">${hasInterest ? actionLabel('✓', 'Interested') : actionLabel('+', 'Interested')}</button>
-    `;
+      <button type="button" class="player-action prow-star ${wants ? 'on' : ''}" data-action="mark-interest" data-player-id="${player.id}" data-owner-id="${ownerTeam.id}" title="${label}" aria-label="${label}" aria-pressed="${wants}">${actionLabel(wants ? '★' : '☆', 'Interested')}</button>
+      <button type="button" class="player-action prow-btn" data-action="trade-for" data-player-id="${player.id}" data-owner-id="${ownerTeam.id}" title="Trade for ${escapeHtml(player.name)}" aria-label="Trade for ${escapeHtml(player.name)}">${actionLabel('↔', 'Trade for')}</button>`;
   }
-
-  return `
-    <div class="player-row pos-row-${player.pos}${context === 'waiver' ? ' is-waiver' : ''}" data-player-id="${player.id}">
-      ${playerPhotoHTML(player)}
-      <div class="player-info">
-        <div class="player-name">${escapeHtml(player.name)}${isPubliclyBlocked ? ' <span class="block-tag">ON BLOCK</span>' : ''}</div>
-        <div class="player-meta">${escapeHtml(player.slot)}${player.injuryStatus && player.injuryStatus !== 'ACTIVE' ? ' • ' + escapeHtml(injuryLabel(player.injuryStatus)) : ''}${points ? ' • ' + points : ''}</div>
-        ${valueChunk ? `<div class="player-meta tv-row-val-line">${valueChunk}</div>` : ''}
-        ${actions ? `<div class="player-actions">${actions}</div>` : ''}
-      </div>
-    </div>
-  `;
+  return playerLineHTML(player, { slot: player.slot === 'BE' ? 'BN' : player.slot, tag: onBlock ? ' <i class="on-block">BLOCK</i>' : '', actions });
 }
 
 function renderGroupedRoster(team, context) {
   if (!team.roster.length) return empty('Empty roster');
-  const grouped = {};
-  team.roster.forEach((p) => {
-    const key = p.slot === 'BE' || p.slot === 'IR' ? p.slot : p.pos;
-    (grouped[key] = grouped[key] || []).push(p);
-  });
-  return POS_ORDER.filter((k) => grouped[k]).map((k) => `
-    <div class="pos-group">
-      <div class="pos-label">${k} <span class="count">${grouped[k].length}</span></div>
-      ${grouped[k].map((p) => renderPlayerRow(p, team, context)).join('')}
-    </div>
-  `).join('');
+  const order = (p) => { const i = POS_ORDER.indexOf(p.slot); return i < 0 ? 99 : i; };
+  const group = (title, test) => {
+    const list = team.roster.filter(test).sort((a, b) => order(a) - order(b));
+    return list.length ? `
+      <div class="prow-head"><span>${title}</span><i>Proj<span class="prow-val-h"> / <u>value</u></span></i></div>
+      ${list.map((p) => renderPlayerRow(p, team, context)).join('')}` : '';
+  };
+  return `<div class="prows">
+    ${group('Starters', (p) => p.slot !== 'BE' && p.slot !== 'IR')}
+    ${group('Bench', (p) => p.slot === 'BE')}
+    ${group('Injured reserve', (p) => p.slot === 'IR')}
+  </div>`;
 }
 
 /* -------- Lineup check: starters who are out, on bye or projected for zero --------
@@ -2252,10 +2296,9 @@ function myLineupIssues(now = Date.now()) {
 const espnLineupLink = (label, cls) =>
   `<a class="${cls}" href="${escapeHtml(LEAGUE.links.lineup(CONFIG.SEASON, state.myTeamId))}" data-track="fix_espn" data-espn-lineup target="_blank" rel="noopener">${label}</a>`;
 
-// always: also show a plain "Set lineup" link when nothing is wrong.
-function lineupCardHTML(always = false) {
+function lineupCardHTML() {
   const issues = myLineupIssues();
-  if (!issues.length) return always ? `<p class="lineup-ok">${espnLineupLink('Set lineup on ESPN ↗', 'rs-link')}</p>` : '';
+  if (!issues.length) return '';
   const when = new Date(Math.min(...issues.map((i) => i.kickoff)));
   return `
     <div class="lineup-card" role="status">
@@ -2275,7 +2318,7 @@ async function refreshMyLineup() {
   const team = teamById(state.myTeamId);
   if (!box?.live || !team) return;
   const fresh = new Map((box.byTeam[team.id] || []).map((p) => [p.id, p]));
-  team.roster.forEach((p) => { const f = fresh.get(p.id); if (f) { p.slot = f.slot; p.injuryStatus = f.injuryStatus; } });
+  team.roster.forEach((p) => { const f = fresh.get(p.id); if (f) { p.slot = f.slot; if (f.injuryStatus) p.injuryStatus = f.injuryStatus; } });
   renderLineupCards();
 }
 function renderLineupCards() {
@@ -2289,6 +2332,15 @@ document.addEventListener('visibilitychange', () => {
   refreshMyLineup();
 });
 
+// The projected total Home shows for the team, or its starters' sum in a week off.
+function teamWeekProjection(team) {
+  const m = state.matchups.find((x) => x.home.teamId === team.id || x.away.teamId === team.id);
+  const side = m && m[m.home.teamId === team.id ? 'home' : 'away'];
+  if (side?.proj != null && m.winner === 'UNDECIDED') return side.proj;
+  return team.roster.filter((p) => p.slot !== 'BE' && p.slot !== 'IR')
+    .reduce((sum, p) => sum + (weekProjection(p.stats, state.currentWeek) || 0), 0);
+}
+
 function renderRoster() {
   const el = $('#roster-content');
   const team = teamById(state.selectedRosterTeamId);
@@ -2296,13 +2348,16 @@ function renderRoster() {
 
   const isOwnTeam = team.id === state.myTeamId;
   const ctx = isOwnTeam ? 'mine' : 'other';
+  const proj = teamWeekProjection(team);
 
   el.innerHTML = `
-    <div class="roster-team-header">
-      <h2>${escapeHtml(team.name)}</h2>
-      <div class="roster-team-owner">${escapeHtml(team.owner)}</div>
+    <div class="team-banner">
+      ${teamLogoHTML(team, 56)}
+      <div class="tbn-name"><h2>${escapeHtml(team.name)}</h2><p>${escapeHtml(team.owner)}</p><p>${recordOf(team)}</p></div>
+      ${isOwnTeam ? espnLineupLink('Set lineup<br>on ESPN ↗', 'tbn-lineup') : ''}
+      ${proj ? `<div class="tbn-proj"><b>${proj.toFixed(1)}</b><small>proj</small></div>` : ''}
     </div>
-    ${isOwnTeam ? lineupCardHTML(true) : ''}
+    ${isOwnTeam ? lineupCardHTML() : ''}
     ${renderGroupedRoster(team, ctx)}
     ${typeof tcTeamValueFooterHTML === 'function' ? tcTeamValueFooterHTML(team.id) : ''}
     ${rosterPicksHTML(team.id)}
@@ -2440,23 +2495,18 @@ function waiverStats(p) {
   return { value: v?.dv ?? null, now: v?.wn ?? null, age: v?.a ?? null, ppg, last3, own: p.waiver.own, hot };
 }
 
-function waiverChipsHTML(p) {
+// "Clears Wed · 5.2% rost ▲1.4 · L3 9.8 · 🔥"
+function waiverLineHTML(p) {
   const s = waiverStats(p);
-  const chips = [];
-  if (p.waiver.st === 'WA') {
-    const day = p.waiver.wd ? new Date(p.waiver.wd).toLocaleDateString(undefined, { weekday: 'short' }) : '';
-    chips.push(`<span class="wv-chip wv-wa">WAIVERS${day ? ' · clears ' + escapeHtml(day) : ''}</span>`);
-  } else {
-    chips.push('<span class="wv-chip wv-fa">FA</span>');
-  }
-  if (s.own != null) {
-    const chg = p.waiver.chg != null && Math.abs(p.waiver.chg) >= 0.5
-      ? ` <span class="${p.waiver.chg > 0 ? 'tv-up' : 'tv-down'}">${p.waiver.chg > 0 ? '▲' : '▼'}${Math.abs(p.waiver.chg).toFixed(1)}</span>` : '';
-    chips.push(`<span class="wv-chip">${s.own.toFixed(1)}% rostered${chg}</span>`);
-  }
-  if (s.last3 != null) chips.push(`<span class="wv-chip">L3 <b>${s.last3.toFixed(1)}</b></span>`);
-  if (s.hot) chips.push('<span class="wv-chip wv-hot">🔥 Trending</span>');
-  return chips.join('');
+  const day = p.waiver.wd ? new Date(p.waiver.wd).toLocaleDateString(undefined, { weekday: 'short' }) : '';
+  const { chg } = p.waiver;
+  const moved = chg != null && Math.abs(chg) >= 0.5 ? ` <span class="${chg > 0 ? 'tv-up' : 'tv-down'}">${chg > 0 ? '▲' : '▼'}${Math.abs(chg).toFixed(1)}</span>` : '';
+  return [
+    p.waiver.st === 'WA' ? `<b>${day ? 'Clears ' + escapeHtml(day) : 'On waivers'}</b>` : '<b class="fa">Free agent</b>',
+    s.own != null ? `${s.own.toFixed(1)}% rost${moved}` : '',
+    s.last3 != null ? `<span title="Average of the last 3 weeks">L3 ${s.last3.toFixed(1)}</span>` : '',
+    s.hot ? '<span title="Trending">🔥</span>' : '',
+  ].filter(Boolean).join(' · ');
 }
 
 function waiverSortValue(s, key) {
@@ -2866,38 +2916,26 @@ function tradeBlockRowHTML(entry) {
     || teamByName(entry.ownerTeamName || entry.ownterTeamName);
   const isOwner = String(state.myTeamId) === String(entry.ownerTeamId);
   const youInterested = interested.map(String).includes(String(state.myTeamId));
-  const ownerLabel = isOwner ? 'You'
-    : (ownerTeam && typeof tcManager === 'function' ? tcManager(ownerTeam.id) : null)
-      || ownerTeam?.name || entry.ownerTeamName || entry.ownterTeamName || '—';
+  const ownerLabel = ownerTeam?.name || entry.ownerTeamName || entry.ownterTeamName || '—';
 
   // Prefer the live roster player (injury, photo); fall back to the sheet row if dropped.
   const pid = parseInt(entry.playerId, 10);
   const live = findPlayerAnywhere(pid);
-  const player = live || { id: pid, name: entry.playerName, pos: entry.playerPos };
-  const hurt = live?.injuryStatus && live.injuryStatus !== 'ACTIVE';
-  const sub = isOwner
-    ? `You · ${interested.length ? `<b class="tb-hot">${interested.length} interested</b>` : '0 interested'}`
+  const player = live || { id: pid, name: entry.playerName || 'Unknown', pos: entry.playerPos || '—' };
+  const line = isOwner
+    ? `You · ${interested.length ? `<b>${interested.length} interested</b>: ${interested.map((id) => escapeHtml(teamName(parseInt(id, 10)))).join(', ')}` : '0 interested'}`
     : live ? escapeHtml(ownerLabel) : 'No longer rostered';
 
   let actions = '';
   if (isOwner) {
-    actions = `<button class="player-action tb-act" data-action="toggle-block" data-player-id="${escapeHtml(entry.playerId)}" title="Take off the block">Unblock</button>`;
+    actions = `<button type="button" class="player-action prow-btn" data-action="toggle-block" data-player-id="${escapeHtml(entry.playerId)}" title="Take off the block">Remove</button>`;
   } else if (ownerTeam && live) {
     actions = `
-      <button class="player-action tb-star ${youInterested ? 'on' : ''}" data-action="toggle-interest" data-entry-id="${escapeHtml(entry.entryId)}"
+      <button type="button" class="player-action prow-star ${youInterested ? 'on' : ''}" data-action="toggle-interest" data-entry-id="${escapeHtml(entry.entryId)}"
         title="${youInterested ? 'You marked interest' : 'Mark interest'}" aria-label="${youInterested ? 'Remove interest' : 'Mark interest'}" aria-pressed="${youInterested}">${youInterested ? '★' : '☆'}</button>
-      <button class="player-action tb-act" data-action="trade-for" data-player-id="${escapeHtml(entry.playerId)}" data-owner-id="${ownerTeam.id}" title="Make an offer">Offer</button>`;
+      <button type="button" class="player-action prow-btn" data-action="trade-for" data-player-id="${escapeHtml(entry.playerId)}" data-owner-id="${ownerTeam.id}" title="Make an offer">Offer</button>`;
   }
-  return `
-    <div class="block-entry tb-row ${live ? 'clickable' : ''}" ${live ? `data-player-id="${pid}"` : ''}>
-      ${playerPhotoHTML(player)}
-      <div class="tb-info">
-        <div class="tb-name">${escapeHtml(player.name)} <span class="block-pos pos-${escapeHtml(player.pos)}">${escapeHtml(player.pos)}</span>${hurt ? ` <span class="block-injury">${escapeHtml(live.injuryStatus === 'INJURY_RESERVE' ? 'IR' : live.injuryStatus)}</span>` : ''}</div>
-        <div class="tb-sub">${sub}</div>
-        ${isOwner && interested.length ? `<div class="block-interest-list">From: ${interested.map((id) => escapeHtml(teamName(parseInt(id, 10)))).join(', ')}</div>` : ''}
-      </div>
-      <div class="tb-actions">${actions}</div>
-    </div>`;
+  return playerLineHTML(player, { line, actions, live: !!live });
 }
 
 function renderTradeBlockSection() {
@@ -5537,7 +5575,7 @@ function maybePromptLayout() {
  *   view   which #view-… to show
  *   mode   Rosters: 'teams' | 'waivers'      ts  Trades sub-tab (tradeTab)
  *   rs     Research pane (research.js)       simple  also shown in Simple layout */
-const TAB_TITLES = { home: 'HOME', matchup: 'MATCHUP', team: 'MY TEAM', trades: 'TRADES', league: 'LEAGUE' };
+const TAB_TITLES = { home: 'HOME', team: 'MY TEAM', matchup: 'MATCHUP', trades: 'TRADES', league: 'LEAGUE' };
 const SECTIONS = {
   team: [
     { id: 'roster', label: 'Roster', view: 'rosters', mode: 'teams', simple: true },
@@ -5563,7 +5601,7 @@ const SECTIONS = {
     { id: 'map', label: 'Team Map', view: 'myteam', rs: 'league' },
   ],
 };
-const VIEW_ORDER = ['home', 'matchup', 'rosters', 'myteam', 'trades', 'standings', 'draft', 'activity', 'vault'];
+const VIEW_ORDER = ['home', 'rosters', 'myteam', 'matchup', 'trades', 'standings', 'draft', 'activity', 'vault'];
 const LIVE_VIEWS = ['home', 'matchup', 'standings']; // screens the live poll keeps fresh
 
 const NAV = { last: {}, dots: {} }; // last section per tab this visit; what's new per section
@@ -5582,7 +5620,7 @@ function currentSpot() {
   return { tab: TAB_TITLES[view] ? view : 'home', id: null };
 }
 
-// Redraw the title, bottom tabs, section bar and "new" dots for the open screen.
+// Redraw the title, top tabs, section bar and "new" dots for the open screen.
 function renderNav() {
   const { tab, id } = currentSpot();
   const moved = NAV.tab !== tab || NAV.id !== id;
@@ -5629,7 +5667,7 @@ function openSection(tab, id) {
   if (s.ts) tradeTab(s.ts); // after setView, which picks a sub-tab of its own
 }
 
-// Bottom tab: back to the section I last used there. Tap it again for the first one.
+// Top tab: back to the section I last used there. Tap it again for the first one.
 function openTab(tab) {
   const list = tabSections(tab);
   if (!list.length) { setView(tab); return; }
@@ -5872,13 +5910,16 @@ async function boot() {
 
     // Live scoring: see livePollTick(). Pull game clocks right away so the
     // cards show who's playing without waiting for the first tick.
-    loadNflGames().then((ok) => {
+    Promise.all([loadNflGames(), loadOppRanks()]).then(([ok]) => {
       if (!ok) return;
       recordWinProbs();
       noteChanges();
       state.scoresSig = scoresSignature();
       renderScores();
       renderLineupCards();
+      if (state.selectedRosterTeamId !== state.myTeamId) renderRoster();
+      renderTradeBlockSection();
+      if (state.freeAgents.size) renderWaivers();
     });
     livePollTimer = setTimeout(livePollTick, 15000);
     document.addEventListener('visibilitychange', () => {
@@ -6028,13 +6069,6 @@ function storylineBadgesFor(team) {
   if (injured.length >= 3) badges.push({ cls: 'er', label: `🏥 ${injured.length} OUT/IR` });
 
   return badges;
-}
-
-function renderBadgesHTML(badges) {
-  if (!badges.length) return '';
-  return `<div class="storyline-badges">${
-    badges.map((b) => `<span class="storyline-badge ${b.cls}">${escapeHtml(b.label)}</span>`).join('')
-  }</div>`;
 }
 
 /* -------- Player Consistency Score --------
@@ -7161,7 +7195,7 @@ function openPlayerProfile(playerId) {
         <span class="pos-chip pos-${player.pos}">${escapeHtml(player.pos)}</span>
         ${rank ? `<span class="rank-chip">${escapeHtml(rank)}</span>` : ''}
         <span class="owner-chip">${escapeHtml(owner ? owner.name.toUpperCase() : player.waiver?.st === 'WA' ? 'ON WAIVERS' : 'FREE AGENT')}</span>
-        ${player.injuryStatus && player.injuryStatus !== 'ACTIVE' ? `<span class="injury-chip">${escapeHtml(player.injuryStatus)}</span>` : ''}
+        ${player.injuryStatus && player.injuryStatus !== 'ACTIVE' ? `<span class="injury-chip">${escapeHtml(injuryLabel(player.injuryStatus))}</span>` : ''}
       </div>
       <button type="button" class="wl-star${typeof wlHas === 'function' && wlHas(playerId) ? ' on' : ''}" id="player-watch-btn">${typeof wlHas === 'function' && wlHas(playerId) ? '★ Watching' : '☆ Watch'}</button>
     </div>
@@ -7290,12 +7324,12 @@ function historicalCareerArcHTML(playerId) {
   `;
 }
 
-// Delegate clicks on any .player-row to open the profile modal.
+// Delegate clicks on any player row to open the profile modal.
 // Action buttons inside the row (e.g. Trade For, Block) take priority and short-circuit.
 document.addEventListener('click', (e) => {
   // Ignore if the click was on an actionable button or its descendants
   if (e.target.closest('.player-action, button, input, label, select, a')) return;
-  const row = e.target.closest('.player-row, .block-entry.clickable');
+  const row = e.target.closest('.player-row, .prow[data-player-id]');
   if (!row) return;
   // Try several signals: data-player-id, the photo's player-id, or first checkbox value
   let pid = parseInt(row.dataset.playerId, 10);
@@ -8111,7 +8145,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.55.0';
+const BUILD_ID = '1.56.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
