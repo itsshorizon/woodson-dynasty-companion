@@ -139,8 +139,8 @@ self.addEventListener('push', (event) => {
     body: d.body || '',
     tag: d.tag || undefined,
     renotify: !!d.tag,
-    icon: 'icon-w-192.png',
-    badge: 'icon-w-192.png',
+    icon: 'icon-shield-192.png',
+    badge: 'icon-shield-192.png',
     actions: (d.actions || []).map(({ action, title }) => ({ action, title })),
     data: { url: d.url || './', actions: d.actions || [] },
   }));
