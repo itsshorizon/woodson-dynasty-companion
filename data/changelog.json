@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "version": "1.55.0",
+   "title": "🗳️ The Title Vote",
+   "date": "2026-12-29T12:25:10-05:00",
+   "notes": [
+    "🗳️ Vote on Home's title card: who do you think will win it all, and who do you hope wins?",
+    "🔒 It's anonymous. The app only shows league totals, once 4 teams have voted.",
+    "🔁 You can switch your picks until the title game kicks off."
+   ]
+  },
+  {
    "version": "1.54.0",
    "title": "🔒 Off Limits + Trade Summary",
    "date": "2026-12-28T20:10:01-05:00",
