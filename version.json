@@ -1,7 +1,8 @@
 {
-  "version": "1.56.0",
+  "version": "1.56.1",
   "title": "🏈 A New Look, Tabs on Top",
   "notes": [
+    "✨ New: the line under the tabs now slides smoothly to the one you tap.",
     "⬆️ The tabs moved to the top of the screen: Home, My Team, Matchup, Trades and League.",
     "🟢 Opponents are now colored by how tough they are against that position. Green is easy, red is tough.",
     "🩹 Hurt players have a small badge on their photo: Q, D, O or IR.",
