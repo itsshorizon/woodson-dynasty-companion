@@ -235,14 +235,14 @@
     if (!st) return;
     const r = st.wrap.querySelector('.fs-trigger').getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
-    // Keep the menu above the fixed bottom nav when it's showing.
-    const nav = document.querySelector('.bottom-nav');
-    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
-    const vh = Math.min(window.innerHeight, navTop);
+    // Keep the menu below the sticky header, unless the picker is in a sheet above it.
+    const head = st.wrap.closest('.modal-overlay') ? null : document.querySelector('.app-header');
+    const top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+    const vh = window.innerHeight;
     const width = Math.min(Math.max(r.width, 220), vw - 16);
     const left = Math.min(Math.max(8, r.left), vw - width - 8);
     const below = vh - r.bottom - 12;
-    const above = r.top - 12;
+    const above = r.top - top - 12;
     const up = below < 220 && above > below;
     const maxH = Math.max(160, Math.min(360, up ? above : below));
     Object.assign(st.menu.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${maxH}px` });
