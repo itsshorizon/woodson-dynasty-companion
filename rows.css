@@ -25,7 +25,7 @@ body {
 /* ---------- Header: title line, then the tabs ---------- */
 html .app-header { display: block; padding: env(safe-area-inset-top, 0px) 0 0; border-bottom: 0; }
 .head-row { display: flex; align-items: center; justify-content: space-between; max-width: var(--max-width, none); margin: 0 auto; padding: 10px 16px 4px; }
-.top-tabs { display: grid; grid-template-columns: 52px 1.05fr 1.1fr 1fr 1fr; max-width: var(--max-width, none); margin: 0 auto; }
+.top-tabs { position: relative; display: grid; grid-template-columns: 52px 1.05fr 1.1fr 1fr 1fr; max-width: var(--max-width, none); margin: 0 auto; }
 .nav-btn {
   position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; height: 46px; padding: 0 2px;
   border: 0; border-bottom: 4px solid transparent; background: none; color: var(--text-dim);
@@ -33,7 +33,16 @@ html .app-header { display: block; padding: env(safe-area-inset-top, 0px) 0 0; b
 }
 .nav-btn svg { width: 23px; height: 23px; }
 .nav-btn[data-tab="home"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.nav-btn.active { color: var(--text); border-bottom-color: var(--tab-accent); background: linear-gradient(0deg, rgba(var(--tab-accent-rgb), .28), transparent); }
+.nav-btn.active { color: var(--text); }
+/* One line and glow for the whole bar. It slides to the open tab (moveTabLine in app.js).
+ * Only transform moves, so it stays smooth while the next screen is drawing. */
+.tab-line {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 100px; transform: scaleX(0); transform-origin: 0 0; will-change: transform;
+  color: var(--tab-accent); pointer-events: none; transition: transform .32s cubic-bezier(.4, 0, .2, 1), color .32s linear;
+}
+.tab-line::before { content: ""; position: absolute; inset: 0 0 4px; background: linear-gradient(0deg, currentColor, transparent); opacity: .28; }
+.tab-line::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: currentColor; }
+@media (prefers-reduced-motion: reduce) { .tab-line { transition: none; } }
 .nav-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
 .nav-btn.has-new::after {
   content: ""; position: absolute; top: 8px; left: calc(50% + 32px); width: 8px; height: 8px;

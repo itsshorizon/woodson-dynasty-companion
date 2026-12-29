@@ -5620,6 +5620,16 @@ function currentSpot() {
   return { tab: TAB_TITLES[view] ? view : 'home', id: null };
 }
 
+// Slide the line under the top tabs to the open one. `jump` skips the slide (first draw, rotation).
+function moveTabLine(tab, jump) {
+  const line = $('.tab-line');
+  const btn = $(`.nav-btn[data-tab="${tab}"]`);
+  if (!line || !btn) return;
+  if (jump) line.style.transition = 'none';
+  line.style.transform = `translateX(${btn.offsetLeft}px) scaleX(${btn.offsetWidth / 100})`;
+  if (jump) { void line.offsetWidth; line.style.transition = ''; }
+}
+
 // Redraw the title, top tabs, section bar and "new" dots for the open screen.
 function renderNav() {
   const { tab, id } = currentSpot();
@@ -5634,6 +5644,7 @@ function renderNav() {
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     b.classList.toggle('has-new', (SECTIONS[b.dataset.tab] || []).some((s) => NAV.dots[s.id]));
   });
+  if (moved) moveTabLine(tab);
   const bar = $('#section-bar');
   const list = tabSections(tab);
   bar.hidden = list.length < 2;
@@ -5781,6 +5792,7 @@ function openDeepLinkView() {
 
 function wireNavigation() {
   $$('.nav-btn').forEach((btn) => { btn.onclick = () => openTab(btn.dataset.tab); });
+  if (window.ResizeObserver) new ResizeObserver(() => moveTabLine(NAV.tab || 'home', true)).observe($('.top-tabs'));
   $('#section-bar').onclick = (e) => {
     const btn = e.target.closest('[data-section]');
     if (btn) openSection(NAV.tab, btn.dataset.section);
@@ -8145,7 +8157,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.56.0';
+const BUILD_ID = '1.56.1';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
