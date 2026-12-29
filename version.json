@@ -1,8 +1,9 @@
 {
   "version": "1.54.0",
-  "title": "🔒 Off Limits",
+  "title": "🔒 Off Limits + Trade Summary",
   "notes": [
     "🔒 Trade Finder has an Off limits list. Add anyone on your team you won't trade, picks included, and no idea will send them away.",
-    "📌 Your list is saved on your phone and also covers Shop my players. Tap a name to take it off."
+    "📌 Your list is saved on your phone and also covers Shop my players. Tap a name to take it off.",
+    "🧾 Building a trade now shows a simple table up top: what each team gets, with every player and pick's score."
   ]
 }

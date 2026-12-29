@@ -282,13 +282,13 @@ function tcMeterHTML(opts) {
     badges.push(`<span class="tv-badge tv-badge-warn">Sources: ${escapeHtml(txt)}</span>`);
   }
 
-  // Beta 1.35: the builder puts me on the left, so say "You get" there.
-  const aGets = opts.meLeft ? 'You get' : `${escapeHtml(opts.names.a)} gets`;
+  // Beta 1.35: the builder puts me on the left, so say "You" there.
   const aEnd = opts.meLeft ? 'You' : escapeHtml(opts.names.a);
-  // Verdict, bar, totals and "to even it out" stay up front; the rest folds
+  // The swap table (builder) or totals, verdict, bar and "to even it out" stay up front; the rest folds
   // into one "More detail" so the meter isn't a wall of cards.
   return `
     <div class="tv-meter" data-band="${bandKey}">
+      ${opts.meLeft ? tcSwapTableHTML(r, opts) : ''}
       <div class="tv-verdict">
         <div class="tv-band">${escapeHtml(v.title)}${r.empty || r.band.key === 'fair' ? '' : ` <span class="tv-pct">${pct >= 95 ? '95%+' : `${pct}%`}</span>`}</div>
         <div class="tv-sub">${escapeHtml(v.sub)}</div>
@@ -296,10 +296,10 @@ function tcMeterHTML(opts) {
       ${r.empty ? '' : tcMeterSVG(r)}
       ${r.empty ? '' : `
         <div class="tv-ends"><span>◀ ${aEnd}</span><span>${escapeHtml(opts.names.b)} ▶</span></div>
-        <div class="tv-totals">
-          <div><span class="lbl">${aGets}</span><b>${tcFmt(r.totals.a)}</b></div>
+        ${opts.meLeft ? '' : `<div class="tv-totals">
+          <div><span class="lbl">${escapeHtml(opts.names.a)} gets</span><b>${tcFmt(r.totals.a)}</b></div>
           <div><span class="lbl">${escapeHtml(opts.names.b)} gets</span><b>${tcFmt(r.totals.b)}</b></div>
-        </div>
+        </div>`}
         ${tcBalanceHTML(r, opts)}
         ${opts.impact && typeof rsImpactHTML === 'function' ? rsImpactHTML(opts.teamIds, opts.sends, { a: opts.meLeft ? 'You' : opts.names.a, b: opts.names.b }) : ''}
         <details class="tv-more">
@@ -313,6 +313,33 @@ function tcMeterHTML(opts) {
       `}
       ${r.empty ? tcFooterHTML() : ''}
     </div>`;
+}
+
+// Builder only: what each side gets, every piece with its score, and the total.
+// The total can differ from the plain sum (star premium, roster spots), so say why.
+function tcSwapTableHTML(r, opts) {
+  if (!r.sides.a.length && !r.sides.b.length) return '';
+  const side = (key, title) => {
+    const rows = r.sides[key];
+    const items = rows.map((x) => {
+      const player = x.type === 'player';
+      // "2027 Rd 2 (proj 2.06) · via Kalico Kritters": the pick, then the rest underneath.
+      const name = player ? x.label : x.label.split(/ [(·]/)[0];
+      const sub = player ? x.pos : x.label.slice(name.length).replace(/^ ·? ?/, '');
+      return `<li class="${player ? 'tv-player-link' : ''}"${player ? ` data-player-id="${escapeHtml(x.key.split(':')[1])}"` : ''}>
+          <span class="tv-swap-name">${escapeHtml(name)}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>
+          <b>${tcFmt(x.value)}</b>
+        </li>`;
+    }).join('');
+    return `<div class="tv-swap-side">
+        <div class="tv-swap-h">${title}</div>
+        <ul>${items || '<li class="tv-dim">Nothing yet</li>'}</ul>
+        ${r.empty ? '' : `<div class="tv-swap-total"><span>Trade score</span><b>${tcFmt(r.totals[key])}</b></div>`}
+      </div>`;
+  };
+  const adjusted = !r.empty && ['a', 'b'].some((k) => Math.abs(r.totals[k] - r.raw[k]) >= 1);
+  return `<div class="tv-swap">${side('a', 'You get')}${side('b', `${escapeHtml(opts.names.b)} gets`)}</div>
+      ${adjusted ? '<p class="tv-note tv-swap-note">Trade score adjusts the sum for star power and roster spots. The steps are in More detail.</p>' : ''}`;
 }
 
 function tcFitHTML(r, opts) {
