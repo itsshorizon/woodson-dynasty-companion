@@ -380,3 +380,21 @@ test('position search: every deal brings back that position, paid for the way I 
 
   assert.deepEqual(TE.findTrades({ ...base, getPos: 'QB' }, ctx), [], 'they have no QB');
 });
+
+test('off limits: no deal sends them away, and my best player stays protected as before', () => {
+  const base = {
+    mine: ['wr1', 'wr15a', 'mid_a', 'bench1', 'pick:2027-1', 'pick:2027-2'].map(asset),
+    theirs: ['top5', 'wr10', 'rb15', 'mid_b', 'vet_wr', 'bench2'].map(asset),
+    myWindow: 'Contender', theirWindow: 'Rebuilder', requireMutual: false, maxEdge: 0.249, limit: 500,
+  };
+  const gives = (r, ref) => r.give.some((a) => TE.assetValue(a, ctx).key === TE.assetValue(asset(ref), ctx).key);
+  assert.ok(TE.findTrades(base, ctx).some((r) => gives(r, 'wr15a')), 'he is in play without the list');
+  const res = TE.findTrades({ ...base, keep: [asset('wr15a'), asset('pick:2027-1')] }, ctx);
+  assert.ok(res.length > 0);
+  for (const r of res) assert.ok(!gives(r, 'wr15a') && !gives(r, 'pick:2027-1'));
+  // With wr1 off limits, wr15a must not inherit the "never give my best" rule
+  const noBest = TE.findTrades({ ...base, keep: [asset('wr1')], shapes: ['1-1'] }, ctx);
+  assert.ok(noBest.some((r) => gives(r, 'wr15a')));
+  assert.deepEqual(TE.findTrades({ ...base, keep: [asset('mid_a')], mustGive: [asset('mid_a')] }, ctx), []);
+  assert.deepEqual(TE.findTrades({ ...base, keep: [] }, ctx), TE.findTrades(base, ctx));
+});

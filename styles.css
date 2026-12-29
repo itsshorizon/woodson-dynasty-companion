@@ -4065,6 +4065,22 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 }
 .tv-totals b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
 
+/* Trade builder: what each side gets, with scores */
+.tv-swap { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.tv-swap-side { display: flex; flex-direction: column; min-width: 0; padding: 10px; border: 1px solid var(--border-strong); border-top: 3px solid var(--blue); border-radius: 10px; background: linear-gradient(180deg, rgba(var(--tab-accent-rgb), 0.10), transparent 60%), var(--bg-elev-2); }
+.tv-swap-side:first-child { border-top-color: var(--green); }
+.tv-swap-h { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-swap ul { flex: 1; list-style: none; margin: 4px 0 0; padding: 0; }
+.tv-swap li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 0; font-size: 13px; line-height: 1.25; border-bottom: 1px solid var(--border); }
+.tv-swap li:last-child { border-bottom: 0; }
+.tv-swap-name { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.tv-swap-name small { display: block; font-size: 10px; font-weight: 800; color: var(--text-mute); }
+.tv-swap li b, .tv-swap-total b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.tv-swap-total { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding-top: 8px; border-top: 2px solid var(--border-strong); }
+.tv-swap-total span { font-size: 10px; font-weight: 800; color: var(--text-mute); text-transform: uppercase; }
+.tv-swap-total b { font-size: 17px; }
+.tv-swap-note { margin: -4px 0 12px; }
+
 .tv-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .tv-badge {
   font-size: 11px;
@@ -4284,6 +4300,8 @@ select:focus, input:focus { outline: 2px solid var(--green); outline-offset: 1px
 .tv-pay-row .lbl { padding-top: 0; }
 .tv-pay-picks { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
 .tv-must-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-must-chip.tv-keep-chip { color: var(--text); border-color: var(--red); background: color-mix(in srgb, var(--red) 16%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--red) 25%, transparent); }
+.tv-shop-kept { grid-column: 1 / -1; margin: 2px 0 0; }
 .tv-finder-controls select { min-width: 0; }
 #finder-results { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .tv-finder-item {
