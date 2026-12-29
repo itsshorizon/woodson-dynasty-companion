@@ -40,6 +40,25 @@
 .tg-share { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-variant-numeric: tabular-nums; }
 .tg-share .team-logo { margin: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--team); }
 
+/* league vote */
+.tg-vote { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding-top: 10px; border-top: 1px solid rgba(255, 207, 92, .22); }
+.tg-vote .tg-key { margin: 0; }
+.tg-vote-row { display: flex; align-items: center; gap: 7px; }
+.tg-vote-q { flex: none; min-width: 48px; font-size: 13px; font-weight: 800; color: #efe6cf; }
+.title-card .tg-vote-opt {
+  flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 9px; display: flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid rgba(255, 207, 92, .28); border-radius: var(--radius-sm); color: #fff; font: 700 13px/1.15 var(--font); text-transform: none; letter-spacing: 0; cursor: pointer;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 42%, transparent) var(--share), rgba(255, 255, 255, .05) var(--share));
+}
+.title-card .tg-vote-opt[aria-pressed="true"] { border-color: var(--team); box-shadow: 0 0 0 1px var(--team), 0 0 12px color-mix(in srgb, var(--team) 45%, transparent); }
+.title-card .tg-vote-opt:disabled { cursor: default; opacity: 1; }
+.title-card .many .tg-vote-opt { flex-direction: column; gap: 3px; padding: 5px 2px; }
+.tg-vote-opt .team-logo { flex: none; margin: 0; border-radius: 50%; }
+.tg-vote-name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: left; font-size: 12px; overflow-wrap: anywhere; }
+.tg-vote-opt b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.title-card .tg-vote-foot { font-size: 12px; font-weight: 600; color: var(--gold-dim); }
+.tg-vote-final { font-size: 13px; font-weight: 700; color: var(--gold-dim); }
+
 /* title game */
 .tg-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; }
 .tg-team { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
@@ -112,6 +131,9 @@
 [data-density="simple"] .title-card { box-shadow: none; }
 [data-density="simple"] .title-card > .tg-rays { display: none; }
 [data-density="simple"] :is(.tg-kick, .tg-when, .tg-story, .tg-odds, .tg-owner, .tg-rec, .tg-proj, .tg-semi-line, .tg-titles, .tg-list li, .tg-score, .tg-mvp small) { font-size: 16px; }
+[data-density="simple"] :is(.tg-vote-q, .title-card .tg-vote-opt, .title-card .tg-vote-foot, .tg-vote-final) { font-size: 15px; }
+[data-density="simple"] .tg-vote-name { font-size: 14px; }
+[data-density="simple"] .title-card .tg-vote-opt { min-height: 52px; }
 [data-density="simple"] .tg-key { font-size: 15px; }
 [data-density="simple"] .title-card h3 { font-size: 18px; }
 [data-density="simple"] .title-card .tg-btn { min-height: 52px; font-size: 16px; }

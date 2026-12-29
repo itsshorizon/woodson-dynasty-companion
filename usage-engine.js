@@ -87,5 +87,20 @@
     return { teams: Object.keys(byTeam).length, answers, notes: Object.values(byTeam).filter((v) => v.x).map((v) => ({ team: v.t, text: v.x })) };
   }
 
-  return { emptyDay, bump, dayOf, summarize, tallyPoll, MAX_KEYS };
+  // Below this many votes, totals would give away who picked what.
+  const MIN_BALLOTS = 4;
+
+  /** Title vote totals, safe to show: { n: teams, min, think?: { teamId: votes }, hope?: {...} }. No voters, ever. */
+  function ballotTotals(votes, min = MIN_BALLOTS) {
+    const one = votes.map((v) => ({ t: v.t, u: v.u, a: Object.fromEntries(['think', 'hope'].map((q) => [q, [].concat(v.a?.[q] ?? []).map(String).filter((p) => /^\d+$/.test(p)).slice(0, 1)])) }));
+    const { teams, answers } = tallyPoll(one);
+    const out = { n: teams, min };
+    Object.entries(answers).forEach(([q, picks]) => {
+      const counts = Object.fromEntries(Object.entries(picks).map(([p, by]) => [p, by.length]));
+      if (Object.values(counts).reduce((s, n) => s + n, 0) >= min) out[q] = counts;
+    });
+    return out;
+  }
+
+  return { emptyDay, bump, dayOf, summarize, tallyPoll, ballotTotals, MIN_BALLOTS, MAX_KEYS };
 });

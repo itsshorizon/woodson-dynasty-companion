@@ -63,6 +63,7 @@
       <tr><td>Notification settings: your device's push address, your team, your choices, time zone, quiet hours, and a device type of "ios", "android" or "desktop"</td><td>Google Firebase (Firestore)</td><td>To send you notifications</td></tr>
       <tr><td>Usage counts: which screens and buttons are used and how many times each day, with your team, app version, layout and a device type of "ios", "android" or "desktop"</td><td>Google Firebase (Firestore), for up to one year</td><td>So the commissioner can see what is worth keeping, fixing or removing. You can turn this off.</td></tr>
       <tr><td>Quick poll answers, any note you add, and your team</td><td>Google Firebase (Firestore)</td><td>To decide what to improve</td></tr>
+      <tr><td>Your picks in the title vote, and your team</td><td>Google Firebase (Firestore)</td><td>To count one vote per team. The app only ever shows league totals, never who picked what.</td></tr>
       <tr><td>Short one-time notices (trade offers, replies, newsletter, test)</td><td>Google Firebase, then deleted after they are handled</td><td>To trigger a notification</td></tr>
     </tbody>
   </table>
@@ -78,7 +79,7 @@
     <li>A cached copy of recent chat and reactions.</li>
     <li>A log of odds the Research page has shown, and your best score in the mini game.</li>
     <li>App version information.</li>
-    <li>Usage counts waiting to be saved, and whether you answered the poll.</li>
+    <li>Usage counts waiting to be saved, whether you answered the poll, and your title vote.</li>
   </ul>
   <p>The app also keeps a cache of its own files so it can load fast and work offline. You can clear all of this in your browser or device settings. Deleting the app does the same.</p>
   <p>The commissioner's Press Room asks for an Anthropic API key. The app keeps that key in memory only. It is not saved, and it is gone when the page closes.</p>

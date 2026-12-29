@@ -65,6 +65,7 @@ async function socialInit() {
     SOCIAL.uid = cred.user.uid;
     SOCIAL.db = firebase.firestore();
     SOCIAL.ready = true;
+    if (typeof tvInit === 'function') tvInit();
     const season = SOCIAL.db.collection('seasons').doc(String(CONFIG.SEASON));
     socSync(season.collection('reactions'), `rx:${CONFIG.SEASON}`, (d) => ({ k: d.k, r: d.r || {} }), (docs, ids) => {
       const keys = new Set();

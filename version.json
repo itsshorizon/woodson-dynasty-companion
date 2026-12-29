@@ -1,9 +1,9 @@
 {
-  "version": "1.54.0",
-  "title": "🔒 Off Limits + Trade Summary",
+  "version": "1.55.0",
+  "title": "🗳️ The Title Vote",
   "notes": [
-    "🔒 Trade Finder has an Off limits list. Add anyone on your team you won't trade, picks included, and no idea will send them away.",
-    "📌 Your list is saved on your phone and also covers Shop my players. Tap a name to take it off.",
-    "🧾 Building a trade now shows a simple table up top: what each team gets, with every player and pick's score."
+    "🗳️ Vote on Home's title card: who do you think will win it all, and who do you hope wins?",
+    "🔒 It's anonymous. The app only shows league totals, once 4 teams have voted.",
+    "🔁 You can switch your picks until the title game kicks off."
   ]
 }

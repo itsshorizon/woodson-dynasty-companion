@@ -5,6 +5,7 @@
  *   onChat        new league chat message
  *   onReaction    reaction added to something
  *   usageReport   every morning: who used what, and poll answers (npm run usage)
+ *   onTitleVote   counts the title vote and publishes totals only
  *   onEvent       app-written events: test push, trade offers and replies, newsletter
  *
  * Deploy: firebase deploy --only functions,firestore:rules (see README in firestore.rules header). */
@@ -17,6 +18,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const send = require('./send');
 const jobs = require('./jobs');
 const { usageReport } = require('./usage');
+const { countTitleVotes } = require('./votes');
 const E = require('./espn');
 const C = require('./config');
 
@@ -57,6 +59,10 @@ exports.onChat = onDocumentCreated({ ...opts, document: 'seasons/{season}/chat/{
 exports.onReaction = onDocumentWritten({ ...opts, document: 'seasons/{season}/reactions/{target}' }, async (event) => {
   ready();
   await jobs.onReaction(db, {}, event.data?.before?.data(), event.data?.after?.data());
+});
+
+exports.onTitleVote = onDocumentWritten({ document: 'polls/{poll}/votes/{id}' }, async (event) => {
+  await countTitleVotes(db, event.params.poll);
 });
 
 exports.onEvent = onDocumentCreated({ ...opts, document: 'events/{id}' }, async (event) => {
