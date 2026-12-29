@@ -1,6 +1,42 @@
 {
  "entries": [
   {
+   "version": "1.54.0",
+   "title": "🔒 Off Limits + Trade Summary",
+   "date": "2026-12-28T20:10:01-05:00",
+   "notes": [
+    "🔒 Trade Finder has an Off limits list. Add anyone on your team you won't trade, picks included, and no idea will send them away.",
+    "📌 Your list is saved on your phone and also covers Shop my players. Tap a name to take it off.",
+    "🧾 Building a trade now shows a simple table up top: what each team gets, with every player and pick's score."
+   ]
+  },
+  {
+   "version": "1.53.2",
+   "title": "🛡️ Shield Up Top",
+   "date": "2026-12-28T19:53:40-05:00",
+   "notes": [
+    "🛡️ The Woodson shield replaces the W badge at the top of the app, so it matches the new app icon."
+   ]
+  },
+  {
+   "version": "1.53.1",
+   "title": "🛡️ New App Icon",
+   "date": "2026-12-28T19:51:22-05:00",
+   "notes": [
+    "🛡️ The Woodson shield is now the app icon and shows on notifications.",
+    "📲 Android can take a day or more to swap the icon. To get it now, remove the app from your Home Screen and add it again."
+   ]
+  },
+  {
+   "version": "1.53.0",
+   "title": "🔎 Shop for a Position",
+   "date": "2026-12-28T19:45:15-05:00",
+   "notes": [
+    "🔎 Trade Finder can now hunt for a position. Tap QB, RB, WR or TE and every idea brings one back as the main piece.",
+    "💰 Choose what you pay with: picks, players or either. It works alongside Must include, deal size and the Win now dial."
+   ]
+  },
+  {
    "version": "1.52.1",
    "title": "📈 Title Odds That Match",
    "date": "2026-12-27T20:26:15-05:00",
