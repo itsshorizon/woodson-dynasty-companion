@@ -922,6 +922,8 @@ async function loadNflGames(week = state.currentWeek || 1) {
       [[a, b], [b, a]].forEach(([t, o]) => {
         const hasBall = st.type?.state === 'in' && sit.possession != null && String(sit.possession) === String(t.team?.id);
         games[String(t.team?.id)] = {
+          id: String(ev.id),              // the game's play-by-play (plays.js)
+          abbr: t.team?.abbreviation || '',
           state: st.type?.state || 'pre', // pre | in | post
           period: st.period || 0,
           clock: st.clock || 0,           // seconds left in the period
@@ -1632,10 +1634,11 @@ function boxPlayerCell(p, side, week) {
   const ratio = !notStarted && p.projPre > 0 && p.pts != null ? p.pts / p.projPre : null;
   const prog = ratio == null || p.slot === 'BE' || p.slot === 'IR' ? ''
     : `<i class="box-prog ${ratio >= 1 ? 'over' : ''}" title="${Math.round(ratio * 100)}% of projection"><b style="width:${Math.min(100, Math.max(0, ratio * 100)).toFixed(0)}%"></b></i>`;
+  const live = g?.state === 'in' ? ` data-live="1" data-week="${week}"` : '';
   return `
     <div class="box-player ${side} ${cls}"${fieldTitle}>${prog}
-      <span class="box-photo" data-profile="${p.id}">${playerPhotoHTML(photo)}</span>
-      <span class="box-name"><button type="button" class="box-link" data-profile="${p.id}" title="${escapeHtml(p.name)}: player card">${escapeHtml(shortName(p.name))}</button><small>${oppHTML(p, g, week)}</small><small class="box-when">${g?.redZone ? '<b class="rz">RZ</b>' : ''}<b>${p.pos}</b> ${escapeHtml(when)}</small></span>
+      <span class="box-photo" data-profile="${p.id}"${live}>${playerPhotoHTML(photo)}</span>
+      <span class="box-name"><button type="button" class="box-link" data-profile="${p.id}"${live} title="${escapeHtml(p.name)}: ${live ? 'live plays' : 'player card'}">${escapeHtml(shortName(p.name))}</button><small>${oppHTML(p, g, week)}</small><small class="box-when">${g?.redZone ? '<b class="rz">RZ</b>' : ''}<b>${p.pos}</b> ${escapeHtml(when)}</small></span>
       <button type="button" class="box-pts ${bumpCls(`p${p.id}`)}" data-breakdown="${p.id}" data-week="${week}" aria-label="How ${escapeHtml(p.name)} scored">${pts}${proj != null ? `<small>${proj.toFixed(1)}</small>` : ''}</button>
     </div>`;
 }
@@ -1665,6 +1668,7 @@ function renderMatchupDetail(m, { fullScreen = false } = {}) {
           ${boxPlayerCell(ap, 'away', m.week)}
           <div class="box-slot">${slot === 'BE' ? 'BN' : slot}</div>
           ${boxPlayerCell(hp, 'home', m.week)}
+          ${compare && typeof lpLastRow === 'function' ? lpLastRow(ap, hp, m.week) : ''}
         </div>`;
     });
   }).join('');
@@ -1744,6 +1748,7 @@ function wireScoreboard(el) {
       ]);
       renderScores();
     }
+    if (typeof lpRefreshMatchups === 'function') lpRefreshMatchups();
   };
   el.onclick = (e) => {
     const step = e.target.closest('[data-week-step]');
@@ -1760,12 +1765,23 @@ function wireScoreboard(el) {
   };
 }
 
-// Player name → player card; player points → scoring breakdown.
+// Player name → player card; player points → their plays (plays.js), or the
+// scoring breakdown before kickoff. While a game is on, the name shows plays too.
 function handleLineupClick(e) {
   const prof = e.target.closest('[data-profile]');
-  if (prof) { openPlayerProfile(Number(prof.dataset.profile)); return true; }
+  if (prof) {
+    const id = Number(prof.dataset.profile), week = Number(prof.dataset.week) || state.currentWeek;
+    if (prof.dataset.live && typeof lpCanOpen === 'function' && lpCanOpen(week, id)) lpOpen(week, id);
+    else openPlayerProfile(id);
+    return true;
+  }
   const bd = e.target.closest('[data-breakdown]');
-  if (bd) { openPointsBreakdown(Number(bd.dataset.week), Number(bd.dataset.breakdown)); return true; }
+  if (bd) {
+    const week = Number(bd.dataset.week), id = Number(bd.dataset.breakdown);
+    if (typeof lpCanOpen === 'function' && lpCanOpen(week, id)) lpOpen(week, id, { play: bd.dataset.play || null });
+    else openPointsBreakdown(week, id);
+    return true;
+  }
   return false;
 }
 
@@ -1938,7 +1954,7 @@ function renderMatchupFs() {
     <div class="mfs-head">${side(left, first, 'away')}${side(right, second, 'home')}</div>
     ${winProbBar(m, true)}
     ${gameFlowHTML(m)}
-    ${playsFeedHTML(m)}
+    ${(typeof lpFeedHTML === 'function' && lpFeedHTML(m)) || playsFeedHTML(m)}
     ${whatIfHTML(m)}
     ${gameWindowsHTML(m)}
     <div class="mini-grid">${pathToWinHTML(m)}${positionBarsHTML(m)}</div>
@@ -1969,6 +1985,8 @@ async function openMatchupFs(key) {
     el.querySelector('.mfs-close').onclick = () => closeMatchupFs();
     el.querySelector('.mfs-body').onclick = (e) => {
       if (e.target.closest('[data-plays-all]')) { state.playsAll = !state.playsAll; renderMatchupFs(); return; }
+      const feed = e.target.closest('[data-lp-filter]');
+      if (feed) { state.lpFilter = feed.dataset.lpFilter; state.playsAll = false; renderMatchupFs(); return; }
       const view = e.target.closest('[data-gf-view]');
       if (view) { writeStore(GF_VIEW_KEY, view.dataset.gfView); renderMatchupFs(); return; }
       const pick = e.target.closest('[data-wi]');
@@ -1994,6 +2012,7 @@ async function openMatchupFs(key) {
     state.fsBusy = false;
     renderMatchupFs();
   }
+  if (typeof lpRefreshMatchups === 'function') lpRefreshMatchups();
 }
 
 function closeMatchupFs(fromHistory = false) {
@@ -2006,7 +2025,8 @@ function closeMatchupFs(fromHistory = false) {
   if (!fromHistory && history.state?.mfs) history.back();
 }
 
-window.addEventListener('popstate', () => { if (state.fsKey) closeMatchupFs(true); });
+// Live plays opens on top with its own entry: going back from it lands here.
+window.addEventListener('popstate', () => { if (state.fsKey && !history.state?.mfs) closeMatchupFs(true); });
 
 /* ----------------------- Easter egg -----------------------
  * A little football runner (minigame.js, loaded on first use). Tap the
@@ -2050,6 +2070,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // Close the top layer only: breakdown, then any modal, then full screen.
   if (state.ptsOpen) { closePointsBreakdown(); return; }
+  if (typeof LP !== 'undefined' && LP.open) { lpClose(); return; }
   if (document.querySelector('.modal-overlay:not([hidden])')) return;
   if (state.fsKey) closeMatchupFs();
 });
@@ -5846,6 +5867,7 @@ async function livePollTick() {
         renderScores();
       }
       renderClinchScenarios(); // no-op unless records or win odds changed
+      if (typeof lpRefreshMatchups === 'function') lpRefreshMatchups();
     }
   } catch (err) {
     console.warn('Live poll failed:', err);
@@ -8157,7 +8179,7 @@ function wireLuckPlayback() {
 /* End V2.5 additions */
 
 // Beta 1.7: build-ID bookkeeping so a fresh deploy self-heals stale localStorage schemas
-const BUILD_ID = '1.56.1';
+const BUILD_ID = '1.57.0';
 if (localStorage.getItem('app_build') !== BUILD_ID) {
   localStorage.setItem('app_build', BUILD_ID);
 }
