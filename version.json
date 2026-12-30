@@ -1,11 +1,11 @@
 {
-  "version": "1.56.1",
-  "title": "🏈 A New Look, Tabs on Top",
+  "version": "1.57.0",
+  "title": "🏈 Live Play-by-Play",
   "notes": [
-    "✨ New: the line under the tabs now slides smoothly to the one you tap.",
-    "⬆️ The tabs moved to the top of the screen: Home, My Team, Matchup, Trades and League.",
-    "🟢 Opponents are now colored by how tough they are against that position. Green is easy, red is tough.",
-    "🩹 Hurt players have a small badge on their photo: Q, D, O or IR.",
-    "📋 My Team, Waivers, Trade Block and Standings have a cleaner new look, and your team is always first in the row of teams."
+    "🏟️ New: tap a player whose game is on to watch it play by play on a real-looking field, with their points on every play.",
+    "📋 Full game shows every play and the fantasy points it gave each player. All points ranks everyone who scored in that game.",
+    "⚡ New plays show up about every 6 seconds while the screen is open.",
+    "👀 Open a matchup during games to see each player's last play under their name. Full screen has a feed of both teams' plays.",
+    "✅ Games that are over work too: tap a player's points to look back at how they got them."
   ]
 }

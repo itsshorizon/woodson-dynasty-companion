@@ -1,6 +1,6 @@
 /* Release: run `node scripts/release.js <version>`. It sets CACHE_NAME here,
  * BUILD_ID in app.js, version.json and every ?v= in index.html together. */
-const CACHE_NAME = 'wcc-v1.56.1';
+const CACHE_NAME = 'wcc-v1.57.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,8 +19,11 @@ const CORE_ASSETS = [
   './update-check.js',
   './flow-engine.js',
   './title-engine.js',
+  './plays-engine.js',
   './app.js',
   './title.js',
+  './plays.js',
+  './plays.css',
   './title-vote.js',
   './title.css',
   './td-luck.js',
@@ -43,6 +46,7 @@ const CORE_ASSETS = [
   './wrapped.js',
   './wrapped.css',
   './assets/shield.svg',
+  './assets/field/turf.webp',
   './assets/minigame/run.png',
   './assets/minigame/jump.png',
   './assets/minigame/hurt.png',
@@ -84,6 +88,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Firebase (chat + reactions) streams live updates; leave it to the network.
   if (url.hostname.endsWith('googleapis.com') || url.hostname === 'www.gstatic.com') return;
+  // Play-by-play is only worth anything fresh, so it never takes up space.
+  if (url.hostname === 'site.api.espn.com' && url.pathname.endsWith('/summary')) return;
   // Trade values refresh daily, so treat them like API data (network-first).
   const isApi = url.hostname.includes('espn.com') || url.hostname.includes('steinhq.com')
     || (url.origin === self.location.origin && url.pathname.includes('/data/'));

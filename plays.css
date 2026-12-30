@@ -1,0 +1,145 @@
+/* Live plays: the player screen, the field, and plays inside matchups (plays.js) */
+html.lp-open, html.lp-open body { overflow: hidden; }
+html.lp-open .modal-overlay { z-index: 480; }
+.lp { --lp-opp: #7fb0ff; position: fixed; inset: 0; z-index: 470; display: flex; justify-content: center; background: rgba(0, 0, 0, .7); animation: fade .2s ease; }
+:root[data-theme="light"] :is(.lp, .lp-feed, .box-lasts) { --lp-opp: #1e4ed8; }
+:where(.lp) button { font: inherit; color: inherit; cursor: pointer; }
+.lp :is(button):focus-visible, .lp-feed button:focus-visible, .box-last:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.lp-card { position: relative; width: 100%; max-width: 520px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.lp-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(24px + var(--safe-b)); }
+@media (min-width: 700px) {
+  .lp { padding: 24px; }
+  .lp-card { border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); }
+}
+.lp-x { position: absolute; z-index: 3; top: calc(10px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .18); background: rgba(8, 16, 13, .66); }
+.lp .lp-x { color: #fff; }
+
+/* Photo and points. Stays dark in both themes, like the field under it. */
+.lp-hero { position: relative; min-height: calc(200px + env(safe-area-inset-top)); overflow: hidden; color: #fff;
+  background: radial-gradient(300px 230px at 80% 50%, var(--team, #14463a), transparent 74%), linear-gradient(180deg, #0d1f1a, #0a1410); }
+.lp-photo { position: absolute; right: -14px; bottom: 0; width: 262px; height: 190px; object-fit: contain; object-position: 50% 100%; }
+.lp-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0a1410 18%, rgba(10, 20, 16, .5) 46%, transparent 66%), linear-gradient(0deg, #0a1410, transparent 24%); }
+.lp-id { position: relative; z-index: 1; padding: calc(18px + env(safe-area-inset-top)) 16px 12px; max-width: 78%; }
+.lp-id h2 { margin: 0; font-size: 31px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.lp-id h2 small { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; color: #c8dccf; }
+.lp-id p { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: #c8dccf; }
+.lp-total { margin-top: 12px; font-size: 50px; font-weight: 900; line-height: 1; letter-spacing: -.03em; color: #a8ff3d; text-shadow: 0 0 26px rgba(168, 255, 61, .35); }
+
+.lp-score { display: flex; align-items: center; gap: 9px; padding: 10px 16px; background: #11201a; color: #fff; font-size: 14px; font-weight: 700; border-bottom: 1px solid #1f3a32; }
+.lp-score:empty, .lp-tabs:empty { display: none; }
+.lp-score b { margin: 0 3px; font-size: 19px; font-weight: 900; }
+.lp-score .behind { color: #8aa399; }
+.lp-score img { object-fit: contain; }
+.lp-clock { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; color: #c8dccf; }
+.lp-clock i { width: 7px; height: 7px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; }
+
+/* The field: a flat turf photo under one fixed camera (see plays.js) */
+.lf { position: relative; height: 176px; overflow: hidden; background: #050a08; }
+.lf-cam { position: absolute; left: 50%; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.lf-plane { position: absolute; left: 0; top: 0; width: 960px; height: 427px; background: url(assets/field/turf.webp) 0 0 / 100% 100%; }
+.lf-plane, .lf-air { transition: transform .7s cubic-bezier(.3, .8, .3, 1); }
+.lf-marks { position: absolute; inset: 0; }
+.lf-ez { position: absolute; top: 3px; bottom: 3px; width: 77px; overflow: hidden; opacity: .86; }
+.lf-ez.own { left: 2px; } .lf-ez.opp { right: 2px; }
+.lf-ez span { position: absolute; left: 50%; top: 50%; font-size: 62px; font-weight: 900; letter-spacing: .06em; line-height: 1; text-transform: uppercase; white-space: nowrap; color: rgba(255, 255, 255, .84); transform: translate(-50%, -50%) rotate(90deg) scaleX(.86); }
+.lf-ez.own span { transform: translate(-50%, -50%) rotate(-90deg) scaleX(.86); }
+.lf-mid { position: absolute; left: 428px; top: 161px; width: 104px; height: 104px; object-fit: contain; opacity: .82; }
+.lf-line { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; }
+.lf-line.start { background: rgba(255, 255, 255, .55); }
+.lf-line.los { background: #5aa9ff; box-shadow: 0 0 9px 2px rgba(90, 169, 255, .55); }
+.lf-line.first { background: #ffd21f; box-shadow: 0 0 9px 2px rgba(255, 210, 31, .5); }
+.lf-band { position: absolute; top: 196px; height: 36px; background: linear-gradient(90deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .8)); }
+.lf-band.mine { background: linear-gradient(90deg, rgba(168, 255, 61, .25), rgba(168, 255, 61, .95)); }
+.lf-band.opp { background: linear-gradient(90deg, rgba(127, 176, 255, .25), rgba(127, 176, 255, .95)); }
+.lf-band.back { background: linear-gradient(270deg, rgba(255, 77, 109, .2), rgba(255, 77, 109, .9)); }
+.lf-shade { position: absolute; inset: 0; background: radial-gradient(75% 95% at 55% 62%, transparent 30%, rgba(3, 8, 6, .72)); }
+.lf-air { position: absolute; left: 50%; top: 0; width: 0; height: 0; }
+.lf-arc { position: absolute; left: 0; top: 0; overflow: visible; }
+.lf-arc path { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.lf-arc.mine path { stroke: #a8ff3d; } .lf-arc.opp path { stroke: #7fb0ff; }
+.lf-pin { --pin: #fff; position: absolute; }
+.lf-pin.mine { --pin: #a8ff3d; } .lf-pin.opp { --pin: #7fb0ff; } .lf-pin.team { --pin: #5aa9ff; }
+.lf-pin::before { content: ''; position: absolute; left: -9px; top: -4px; width: 18px; height: 8px; border-radius: 50%; background: var(--pin); opacity: .45; }
+.lf-pin::after { content: ''; position: absolute; left: -1px; bottom: 0; width: 2.5px; height: 24px; background: var(--pin); }
+.lf-pin .lp-face { position: absolute; left: -23px; bottom: 22px; width: 46px; height: 46px; border: 2px solid var(--pin); box-shadow: 0 3px 10px rgba(0, 0, 0, .55); }
+.lf-pin .lp-face.logo { background: #0f1f1a; } .lf-pin .logo img { position: static; width: 32px; height: 32px; object-fit: contain; }
+.lf-cap { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.lf-cap b { font-weight: 800; } .lf-cap span { font-size: 12.5px; font-weight: 600; color: var(--text-dim); text-align: right; }
+.lf-cap .t { flex: none; }
+.lf-cap button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--green); border-radius: 6px; background: transparent; color: var(--green); font-size: 12px; font-weight: 800; }
+
+.lp-tabs { position: sticky; top: 0; z-index: 2; display: flex; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.lp-tabs button { flex: 1; min-width: 0; height: 46px; border: 0; background: none; font-size: 14px; font-weight: 800; color: var(--text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tabs.stuck { padding: calc(9px + env(safe-area-inset-top)) 68px 0 12px; }
+.lp-tabs .on { color: var(--text); box-shadow: inset 0 -3px 0 var(--green); }
+
+.lp-q { margin: 0; padding: 12px 16px 5px; font-size: 12.5px; font-weight: 800; color: var(--text-mute); }
+.lp-play, .lp-gp-main, .lp-credit, .lp-row, .lp-item { width: 100%; display: flex; align-items: center; text-align: left; background: none; border: 0; }
+.lp-play { gap: 12px; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.lp-play.on, .lp-gp.on { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 15%, transparent), transparent 80%); }
+.lp-t { flex: none; width: 40px; font-size: 12px; font-weight: 700; color: var(--text-mute); }
+.lp-what { flex: 1; min-width: 0; }
+.lp-what b { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.lp-what small { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-mute); }
+.lp-gain { flex: none; text-align: right; font-size: 15px; } .lp-gain b { font-weight: 900; }
+.lp-gain .top { color: var(--green); } .lp .neg, .lp-feed .neg, .box-last .neg { color: var(--red); }
+.lp-run { flex: none; width: 38px; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--text-mute); }
+.lp-play.zero :is(.lp-what b, .lp-gain b) { font-weight: 500; color: var(--text-mute); }
+.lp-td { display: inline-block; margin-left: 7px; padding: 1px 6px; border-radius: 4px; background: var(--green); color: #0a1410; font-size: 11px; font-weight: 900; font-style: normal; line-height: 1.35; vertical-align: 1px; }
+.lp-none { margin: 0; padding: 26px 16px; text-align: center; font-size: 14px; color: var(--text-mute); }
+.lp-note { margin: 0; padding: 10px 16px; font-size: 12.5px; color: var(--text-mute); }
+
+.lp-sum { margin-top: 10px; border-top: 1px solid var(--border); }
+.lp-sum-row { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 14px; }
+.lp-sum-row b { font-weight: 800; }
+.lp-sum-row.total { margin-top: 4px; border-top: 1px solid var(--border); font-size: 16px; font-weight: 900; } .lp-sum-row.total b { font-weight: 900; color: var(--green); }
+.lp-more { display: block; width: calc(100% - 32px); min-height: 46px; margin: 14px 16px 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-elev-2); font-size: 14px; font-weight: 800; }
+
+.lp-face { position: relative; flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: linear-gradient(180deg, #2b4a40, #14241e); border: 1.5px solid #2a5147; box-sizing: border-box; }
+.lp-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; z-index: 1; background: linear-gradient(180deg, #2b4a40, #14241e); }
+.lp-face i { font-style: normal; font-weight: 800; font-size: 12px; color: #c8dccf; }
+
+/* Full game */
+.lp-drive h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 800; }
+.lp-drive h3 span { flex: 1; } .lp-drive h3 small { font-size: 12px; font-weight: 600; color: var(--text-mute); }
+.lp-gp { padding: 4px 0 6px; border-bottom: 1px solid var(--border); }
+.lp-gp-main { gap: 10px; align-items: flex-start; min-height: 40px; padding: 7px 16px 3px; }
+.lp-gp .lp-t { width: 62px; color: var(--text-dim); } .lp-gp .lp-t small { display: block; font-weight: 600; font-size: 11.5px; color: var(--text-mute); }
+.lp-credit { gap: 8px; width: calc(100% - 72px); min-height: 36px; margin-left: 72px; padding: 3px 16px 3px 0; font-size: 12.5px; color: var(--text-mute); }
+.lp-credit > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-credit span b { color: var(--text-dim); font-weight: 800; margin-right: 3px; }
+.lp-credit .lp-face { width: 26px; height: 26px; }
+.lp-cp { font-size: 14px; font-weight: 900; color: var(--text); }
+:is(.lp-credit, .lp-row).mine .lp-face { border-color: var(--green); } .lp-credit.mine .lp-cp:not(.neg) { color: var(--green); }
+:is(.lp-credit, .lp-row).opp .lp-face { border-color: var(--lp-opp); } .lp-credit.opp .lp-cp:not(.neg) { color: var(--lp-opp); }
+
+/* All points */
+.lp-all { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.lp-row { gap: 11px; padding: 9px 16px; border-bottom: 1px solid var(--border); }
+.lp-row.on { background: var(--bg-elev); }
+.lp-row .lp-face { width: 40px; height: 40px; }
+.lp-rank { width: 18px; text-align: right; font-size: 12px; font-weight: 700; color: var(--text-mute); }
+.lp-big { font-size: 18px; font-weight: 900; } .lp-row.mine .lp-big { color: var(--green); } .lp-row.opp .lp-big { color: var(--lp-opp); }
+
+/* Inside matchups: each live player's last play, and the full-screen feed */
+.box-lasts { --lp-opp: #7fb0ff; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.box-last { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 4px 4px 5px; border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.box-last span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-last b { font-weight: 900; color: var(--green); }
+.box-lasts > :last-child .box-last { flex-direction: row-reverse; } .box-lasts > :last-child b:not(.neg) { color: var(--lp-opp); }
+.lp-feed { --lp-opp: #7fb0ff; margin: 0 -16px 16px; border-block: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+:where(.lp-feed) button { font: inherit; color: inherit; cursor: pointer; }
+.lp-feed-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 16px; font-size: 15px; }
+.lp-filters { display: flex; }
+.lp-filters button { min-height: 44px; padding: 0 9px; border: 0; background: none; font-size: 13px; font-weight: 800; color: var(--text-mute); }
+.lp-filters .on { color: var(--text); box-shadow: inset 0 -3px 0 var(--green); }
+.lp-feed ol { list-style: none; margin: 0; padding: 0; }
+.lp-item { gap: 11px; min-height: 54px; padding: 7px 16px; border-top: 1px solid var(--border); }
+.lp-item.td { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 13%, transparent), transparent 75%); }
+.lp-item .lp-what b { font-weight: 800; }
+.lp-item .lp-face { width: 38px; height: 38px; } .lp-item.a .lp-face { border-color: var(--green); } .lp-item.b .lp-face { border-color: var(--lp-opp); }
+.lp-item.a .lp-gain b:not(.neg) { color: var(--green); } .lp-item.b .lp-gain b:not(.neg) { color: var(--lp-opp); }
+.lp-item .lp-gain small { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-mute); }
+.lp-feed .plays-more { margin: 8px 16px 12px; width: calc(100% - 32px); min-height: 40px; }
+@media (prefers-reduced-motion: reduce) { .lf-plane, .lf-air { transition: none; } }
+.lp .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

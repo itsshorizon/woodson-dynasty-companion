@@ -60,3 +60,11 @@ test('a failed answer is not saved when there is no copy yet', async () => {
   await sw.get(API);
   assert.equal(sw.store.size, 0);
 });
+
+test('play-by-play goes straight to the network and is never stored', async () => {
+  const handlers = {};
+  vm.runInNewContext(SRC, { URL, Request, Response, caches: {}, fetch: () => { throw new Error('not here'); }, self: { location: new URL(`${SITE}sw.js`), addEventListener: (type, fn) => { handlers[type] = fn; } } });
+  let answered = false;
+  handlers.fetch({ request: new Request('https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=1'), respondWith: () => { answered = true; } });
+  assert.equal(answered, false);
+});
