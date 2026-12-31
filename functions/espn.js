@@ -2,6 +2,7 @@
  * (parseTeams, parseBoxscoreEntries, loadNflGames) so the server sees the
  * league the same way the app does. */
 const C = require('./config');
+const { statusesFrom } = require('./injuries');
 
 const POSITION_MAP = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'DST' };
 const SLOT_MAP = { 0: 'QB', 2: 'RB', 4: 'WR', 6: 'TE', 17: 'K', 16: 'DST', 23: 'FLEX', 20: 'BE', 21: 'IR', 7: 'OP' };
@@ -72,7 +73,7 @@ async function boxscores(week, lastWeek = null) {
           pos: POSITION_MAP[p.defaultPositionId] || '—',
           slot: SLOT_MAP[e.lineupSlotId] || 'BE',
           proTeamId: p.proTeamId,
-          injuryStatus: p.injuryStatus || 'ACTIVE',
+          injuryStatus: null, // the box scores leave this out; leaguePoll fills it in from injuryStatuses()
           pts: e.playerPoolEntry?.appliedStatTotal ?? null,
           projPre: weekRow(p.stats, week, 1)?.appliedTotal ?? null,
           breakdown: breakdown(weekRow(p.stats, week, 0)),
@@ -81,6 +82,11 @@ async function boxscores(week, lastWeek = null) {
     });
   });
   return { byTeam, matchups };
+}
+
+/* How healthy every rostered player is. Only ESPN's rosters say so. */
+async function injuryStatuses() {
+  return statusesFrom(await league(['mRoster']));
 }
 
 /* NFL games for a week: { [proTeamId]: { state: 'pre'|'in'|'post', period, date } } */
@@ -106,4 +112,4 @@ async function transactions(week) {
 // Files the daily data job publishes with the app (values, trend, advanced, news, team-aliases).
 const siteData = (name) => fetchJSON(`${C.SITE}data/${name}.json?t=${Date.now()}`);
 
-module.exports = { fetchJSON, leagueMeta, boxscores, nflGames, transactions, siteData };
+module.exports = { fetchJSON, leagueMeta, boxscores, injuryStatuses, nflGames, transactions, siteData };
