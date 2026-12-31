@@ -6,6 +6,7 @@ const A = require('./lib/activity-engine');
 const E = require('./espn');
 const C = require('./config');
 const { deliver, devices } = require('./send');
+const { injuryChanges } = require('./injuries');
 
 const MIN = 60e3;
 const starters = (list) => (list || []).filter((p) => p.slot !== 'BE' && p.slot !== 'IR');
@@ -141,18 +142,14 @@ async function checkTransactions(db, ctx, m, box) {
   await ref.set({ ids: [...new Set([...keep, ...(st?.ids || [])])].slice(0, 400), owners: keptOwners, u: Date.now() });
 }
 
-async function checkInjuries(db, ctx, m, box) {
+/* ESPN often changes a status at night, when quiet hours drop alerts (23 to 8 unless a
+ * phone says otherwise). So nobody looks at night: what changed goes out at 8, as one alert. */
+async function checkInjuries(db, ctx, box, hour) {
+  if (hour < 8 || hour >= 23) return;
   const ref = db.collection('push_state').doc('injuries');
-  const st = (await ref.get()).data();
-  const now = {};
-  const changes = {};
-  for (const [team, list] of Object.entries(box.byTeam)) {
-    for (const p of list) {
-      now[p.id] = p.injuryStatus;
-      const before = st?.s?.[p.id];
-      if (st && before && before !== p.injuryStatus) (changes[team] = changes[team] || []).push({ p, before });
-    }
-  }
+  const { changes, state, first } = injuryChanges(box.byTeam, (await ref.get()).data());
+  await ref.set({ ...state, u: Date.now() }); // before sending: an alert may get lost, but it never comes twice
+  if (first) console.log(`Injuries: remembered how ${Object.keys(state.s).length} players are, sent nothing`);
   if (Object.keys(changes).length) {
     let news = {};
     try { news = (await E.siteData('news')).players || {}; } catch (e) { /* headline is optional */ }
@@ -167,7 +164,6 @@ async function checkInjuries(db, ctx, m, box) {
       }, { teams: [Number(team)] });
     }
   }
-  await ref.set({ s: now, u: Date.now() });
 }
 const p0id = (list) => String(list[0].p.id);
 
@@ -250,17 +246,20 @@ async function leaguePoll(db, ctx, now = Date.now()) {
   const m = await freshMeta();
   const games = await E.nflGames(m.week);
   const box = await E.boxscores(m.week, m.lastWeek);
+  // If ESPN's rosters do not load, nobody's health is known. That is not the same as healthy.
+  const health = await E.injuryStatuses().catch((err) => { console.error('leaguePoll rosters failed:', err); return {}; });
+  Object.values(box.byTeam).flat().forEach((p) => { p.injuryStatus = health[p.id] || null; });
+  const et = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', hourCycle: 'h23', timeZone: C.TZ }).formatToParts(new Date(now));
+  const part = (t) => et.find((p) => p.type === t)?.value;
   const steps = [
     ['transactions', () => checkTransactions(db, ctx, m, box)],
-    ['injuries', () => checkInjuries(db, ctx, m, box)],
+    ['injuries', () => checkInjuries(db, ctx, box, Number(part('hour')))],
     ['lineups', () => checkLineups(db, ctx, m, box, games, now)],
   ];
   // Finals that land after the last game of a window (when the minute poll has stopped).
   const recentlyPlayed = Object.values(games).some((g) => g.state === 'post' && now - Date.parse(g.date) < 8 * 3600e3);
   if (recentlyPlayed && !Object.values(games).some((g) => g.state === 'in')) steps.push(['finals', () => runLive(db, ctx, games)]);
   // Tuesday 9am Eastern, once a week.
-  const et = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', hourCycle: 'h23', timeZone: C.TZ }).formatToParts(new Date(now));
-  const part = (t) => et.find((p) => p.type === t)?.value;
   steps.push(['champion', () => announceChampion(db, ctx, m, box, Number(part('hour')))]);
   if (part('weekday') === 'Tue' && Number(part('hour')) === 9) {
     steps.push(['digest', async () => {
