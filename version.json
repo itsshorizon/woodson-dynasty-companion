@@ -1,11 +1,10 @@
 {
-  "version": "1.57.0",
-  "title": "🏈 Live Play-by-Play",
+  "version": "1.57.1",
+  "title": "🩹 Injury Alerts That Arrive",
   "notes": [
-    "🏟️ New: tap a player whose game is on to watch it play by play on a real-looking field, with their points on every play.",
-    "📋 Full game shows every play and the fantasy points it gave each player. All points ranks everyone who scored in that game.",
-    "⚡ New plays show up about every 6 seconds while the screen is open.",
-    "👀 Open a matchup during games to see each player's last play under their name. Full screen has a feed of both teams' plays.",
-    "✅ Games that are over work too: tap a player's points to look back at how they got them."
+    "🩹 Injury alerts now really arrive. They were switched on before, but a mistake on our side kept them from ever going out.",
+    "📋 You get one when a player on your team changes status, like Active to Questionable or Out to Active. Changes made overnight wait and come together at 8 AM Eastern.",
+    "⚠️ Lineup alerts know about injuries now too. About an hour and a half before kickoff you hear if a starter is out, doubtful, suspended or on IR.",
+    "🔕 Don't want them? Tap the gear at the top, then Notifications, and switch off \"Injury updates on your players\" or \"Lineup alerts\"."
   ]
 }
