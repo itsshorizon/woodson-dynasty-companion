@@ -1,6 +1,17 @@
 {
  "entries": [
   {
+   "version": "1.57.1",
+   "title": "🩹 Injury Alerts That Arrive",
+   "date": "2026-12-31T18:47:57-05:00",
+   "notes": [
+    "🩹 Injury alerts now really arrive. They were switched on before, but a mistake on our side kept them from ever going out.",
+    "📋 You get one when a player on your team changes status, like Active to Questionable or Out to Active. Changes made overnight wait and come together at 8 AM Eastern.",
+    "⚠️ Lineup alerts know about injuries now too. About an hour and a half before kickoff you hear if a starter is out, doubtful, suspended or on IR.",
+    "🔕 Don't want them? Tap the gear at the top, then Notifications, and switch off \"Injury updates on your players\" or \"Lineup alerts\"."
+   ]
+  },
+  {
    "version": "1.57.0",
    "title": "🏈 Live Play-by-Play",
    "date": "2026-12-30T08:10:59-05:00",
